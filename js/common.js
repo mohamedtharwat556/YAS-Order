@@ -131,7 +131,7 @@
   function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('yas-theme', t); } catch (e) { /* ignore */ } }
   (function initTheme() {
     let t = 'light';
-    try { t = localStorage.getItem('yas-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) { /* ignore */ }
+    try { t = localStorage.getItem('yas-theme') || 'light'; } catch (e) { /* ignore */ }
     document.documentElement.setAttribute('data-theme', t);
   })();
   function bindThemeToggle(btn) {
@@ -149,20 +149,20 @@
   }
   async function requireRole(roles) {
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) { location.replace('login.html'); return new Promise(() => {}); }
+    if (!session) { location.replace('index.html'); return new Promise(() => {}); }
     let profile = null;
     try { profile = await getProfile(session.user); } catch (e) { profile = null; }
     if (!profile || !profile.active) {
       await sb.auth.signOut();
-      location.replace('login.html?e=inactive');
+      location.replace('index.html?e=inactive');
       return new Promise(() => {});
     }
-    if (!roles.includes(profile.role)) { location.replace(ROLE_HOME[profile.role] || 'login.html'); return new Promise(() => {}); }
+    if (!roles.includes(profile.role)) { location.replace(ROLE_HOME[profile.role] || 'index.html'); return new Promise(() => {}); }
     return { user: session.user, profile };
   }
   async function logout() {
     try { await sb.auth.signOut(); } catch (e) { /* ignore */ }
-    location.replace('login.html');
+    location.replace('index.html');
   }
   function loginEmail(v) {
     v = String(v || '').trim().toLowerCase();

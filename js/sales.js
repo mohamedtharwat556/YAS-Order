@@ -538,7 +538,7 @@
     d.querySelector('h3').textContent = title; d.querySelector('[data-l]').textContent = login; d.querySelector('[data-p]').textContent = pw;
     d.addEventListener('click', async (e) => {
       if (e.target.closest('[data-ok]')) d.close();
-      if (e.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText('اسم الدخول: ' + login + '\nكلمة المرور: ' + pw + '\nالرابط: ' + new URL('login.html', location.href).href); Y.toast('تم النسخ', 'success'); } catch (x) { Y.toast('تعذر النسخ', 'error'); } }
+      if (e.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText('اسم الدخول: ' + login + '\nكلمة المرور: ' + pw + '\nالرابط: ' + new URL('index.html', location.href).href); Y.toast('تم النسخ', 'success'); } catch (x) { Y.toast('تعذر النسخ', 'error'); } }
     });
     d.addEventListener('close', () => d.remove());
     document.body.appendChild(d); d.showModal();

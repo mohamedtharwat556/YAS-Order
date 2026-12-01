@@ -18,7 +18,12 @@
   });
 
   const params = new URLSearchParams(location.search);
-  if (params.get('id')) $('#t-id').value = params.get('id').toUpperCase().slice(0, 20);
+  if (params.get('id')) {
+    $('#t-id').value = params.get('id').toUpperCase().slice(0, 20);
+    $('#id-field').hidden = true;
+    $('#ask-h').textContent = 'طلب رقم ' + $('#t-id').value;
+    $('#ask-p').textContent = 'اكتب رقم هاتفك المسجل عشان نوريك حالة الطلب.';
+  }
 
   $('#track-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -51,6 +56,7 @@
 
   function paint(o) {
     $('#result').hidden = false;
+    $('#ask-box').hidden = true;
     $('#r-id').textContent = o.id;
     $('#r-status').innerHTML = Y.statusBadge(o.status);
     const failed = o.status === 'تعذر التسليم';

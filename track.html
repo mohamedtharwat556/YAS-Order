@@ -12,12 +12,12 @@
 </head>
 <body>
   <main class="trk">
-    <div class="trk-top"><a class="plate" href="index.html"><img src="img/logo.svg" alt="YAS Order"></a><button class="icon-btn" id="theme-btn"></button></div>
-    <section class="ask">
-      <h1>طلبك<br>وصل فين؟</h1>
-      <p>اكتب رقم الطلب ورقم الهاتف المسجل.</p>
+    <div class="trk-top"><img class="trk-logo" src="img/logo.svg" alt="YAS Order"><button class="icon-btn" id="theme-btn"></button></div>
+    <section class="ask" id="ask-box">
+      <h1 id="ask-h">تتبع طلبك</h1>
+      <p id="ask-p">اكتب رقم الطلب ورقم الهاتف المسجل.</p>
       <form id="track-form" novalidate>
-        <label class="field"><span>رقم الطلب</span><input id="t-id" type="text" class="ltr" placeholder="YAS-1" autocapitalize="characters" autocomplete="off" required></label>
+        <label class="field" id="id-field"><span>رقم الطلب</span><input id="t-id" type="text" class="ltr" placeholder="YAS-1" autocapitalize="characters" autocomplete="off" required></label>
         <label class="field"><span>رقم الهاتف</span><input id="t-phone" type="tel" class="ltr" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel" required></label>
         <button class="btn" id="t-btn" type="submit">تتبع</button>
         <div class="err-text" id="t-err"></div>
@@ -25,6 +25,7 @@
     </section>
 
     <section id="result" class="out" hidden>
+      <div class="again"><a class="link" href="track.html">تتبع طلب تاني</a></div>
       <div class="state" id="r-state"><span class="id">طلب رقم <span class="num" id="r-id"></span></span><h2 id="r-word"></h2><span id="r-status" hidden></span><div id="r-alert"></div></div>
       <div class="body">
         <div><h4 class="cap">مسار الطلب</h4><ol class="route" id="r-steps"></ol></div>
