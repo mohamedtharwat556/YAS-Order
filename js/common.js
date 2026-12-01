@@ -17,7 +17,7 @@
   const PAY_METHODS = ['كاش', 'عند الاستلام', 'تحويل بنكي', 'اتفاق بين السيلز والعميل'];
   const PAY_STATUSES = ['غير مدفوع', 'مدفوع جزئيًا', 'مدفوع'];
   const ROLE_LABEL = { admin: 'مدير النظام', sales: 'مبيعات', driver: 'سائق' };
-  const ROLE_HOME = { admin: 'sales.html', sales: 'sales.html', driver: 'driver.html' };
+  const ROLE_HOME = { admin: 'admin.html', sales: 'sales.html', driver: 'driver.html' };
 
   const ICONS = {
     chart: '<path d="M3 21h18M5 21v-8M10 21V5M15 21v-6M20 21V9"/>',
