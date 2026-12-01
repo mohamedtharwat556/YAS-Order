@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>لوحة التحكم | YAS Order</title>
+  <meta name="theme-color" content="#2d6a78">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="img/icon.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-page="admin">
+  <div class="desk" id="shell" hidden>
+    <header class="strip">
+      <span class="plate"><img src="img/logo.svg" alt="YAS Order"></span>
+      <div class="say" id="say"></div>
+      <div class="who"><span class="ini" id="u-avatar"></span><span class="nm"><span id="u-name"></span><small id="u-role"></small></span></div>
+    </header>
+
+    <!-- Board -->
+    <section class="view" id="view-board" hidden>
+      <div class="view-title"><h1>اللوحة</h1><span class="sub">كل الطلبات حسب مرحلتها</span>
+        <div class="tools"><select id="b-driver" aria-label="السائق"></select><button class="btn secondary sm" id="show-old" aria-pressed="false">إظهار اللي اتسلّم</button></div></div>
+      <div class="board" id="board"></div>
+    </section>
+
+    <!-- Manifest -->
+    <section class="view" id="view-orders" hidden>
+      <div class="view-title"><h1>السجل</h1><span class="sub">كل الطلبات بترتيب اليوم</span>
+        <div class="tools"><button class="btn secondary sm" id="export-btn" data-icon="download">تصدير Excel</button></div></div>
+      <div class="findbar"><input class="search" id="f-search" type="search" placeholder="دوّر: رقم الطلب، اسم، تليفون، عنوان"></div>
+      <div class="sentence">
+        <span>اعرض</span><select id="f-status"><option value="">كل الحالات</option></select>
+        <span>و</span><select id="f-pay"><option value="">كل حالات الدفع</option></select>
+        <span>مع</span><select id="f-driver"><option value="">كل السائقين</option></select>
+        <span>من</span><input type="date" id="f-from" aria-label="من تاريخ"><span>إلى</span><input type="date" id="f-to" aria-label="إلى تاريخ">
+        <button class="link" id="f-clear">مسح الكل</button>
+      </div>
+      <div class="bulk" id="bulkbar" hidden>
+        <b id="bulk-count"></b>
+        <select id="bulk-status"></select>
+        <button class="btn sm" id="bulk-apply">تحديث الحالة</button>
+        <button class="btn sm secondary" id="bulk-cancel">إلغاء التحديد</button>
+      </div>
+      <div id="orders-body"></div>
+      <div class="board-empty" id="orders-empty" hidden></div>
+      <button class="btn secondary more" id="pg-next">عرض المزيد</button>
+      <div class="lane-note" id="pager-info"></div>
+      <label class="row small muted" style="margin-top:10px"><input type="checkbox" id="select-all"> تحديد كل الظاهر</label>
+      <button id="pg-prev" hidden></button>
+    </section>
+
+    <!-- Numbers -->
+    <section class="view report" id="view-dashboard" hidden>
+      <div class="view-title"><h1>الأرقام</h1></div>
+      <div class="period" id="period-tabs">
+        <button class="tab on" data-p="today">النهاردة</button><button data-p="week" class="tab">آخر 7 أيام</button><button data-p="month" class="tab">آخر 30 يوم</button><button data-p="all" class="tab">الكل</button>
+      </div>
+      <p class="lead" id="lead"></p>
+      <div class="cols2">
+        <div><h4 class="cap">توزيع الحالات</h4><div class="bars" id="bars"></div></div>
+        <div><h4 class="cap">الطلبات آخر 14 يوم</h4><div class="ticks" id="ticks"></div><div class="tick-lbl" id="tick-lbl"></div></div>
+      </div>
+      <div style="margin-top:36px"><h4 class="cap">أداء السائقين <span id="drivers-period"></span></h4>
+        <div class="perf" id="drivers-body"></div></div>
+    </section>
+
+    <!-- Drivers now -->
+    <section class="view" id="view-drivers" hidden>
+      <div class="view-title"><h1>السواقين الآن</h1><span class="sub" id="drv-sub">مكان كل سائق بيشارك موقعه</span></div>
+      <div id="drv-map" class="map" style="height:380px"></div>
+      <div id="drv-list" class="lane-note" style="margin-top:10px"></div>
+    </section>
+
+    <!-- Crew -->
+    <section class="view crew" id="view-team" hidden>
+      <div class="view-title"><h1>الفريق</h1><span class="sub">حسابات المبيعات والسائقين</span><div class="tools"><button class="btn" id="add-staff" data-icon="plus">إضافة موظف</button></div></div>
+      <div id="staff-body"></div>
+    </section>
+
+    <nav class="tape" aria-label="التنقل">
+      <div class="stops">
+        <button class="stop" data-view="board"><i></i>اللوحة</button>
+        <button class="stop" data-view="orders"><i></i>السجل<span class="cnt" id="nav-count">0</span></button>
+        <button class="stop" data-view="drivers"><i></i>السواقين</button>
+        <button class="stop" data-view="dashboard"><i></i>الأرقام</button>
+        <button class="stop" data-view="team" id="nav-team" hidden><i></i>الفريق</button>
+      </div>
+      <div class="util"><button class="icon-btn" id="refresh-btn" aria-label="تحديث"></button><button class="icon-btn" id="theme-btn"></button><button class="icon-btn" id="logout-btn" aria-label="تسجيل الخروج" title="تسجيل الخروج"></button></div>
+      <button class="go-new" data-action="new-order"><span id="plus-i" style="display:inline-grid;width:24px"></span><span>طلب جديد</span></button>
+    </nav>
+  </div>
+
+  <!-- Order sheet: one question at a time -->
+  <dialog id="order-dlg" class="sheet">
+    <form class="dlg" id="order-form" novalidate>
+      <div class="sheet-top"><div class="segs" id="segs"></div><span class="nn" id="step-no"></span><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
+      <div class="sheet-body">
+        <div class="step-q" data-step="0"><span class="qno" id="order-dlg-title">طلب جديد</span><h2>مين العميل؟</h2>
+          <label class="field"><span>اسم العميل <em>*</em></span><input name="customer" type="text" maxlength="120" required></label>
+          <label class="field"><span>رقم الهاتف <em>*</em></span><input name="phone" type="tel" inputmode="tel" class="ltr" placeholder="01xxxxxxxxx" maxlength="11" required></label></div>
+        <div class="step-q" data-step="1" hidden><span class="qno">02</span><h2>هيتسلّم فين؟</h2>
+          <label class="field"><span>العنوان بالتفصيل <em>*</em></span><textarea name="address" rows="2" maxlength="500" required placeholder="المحافظة، المنطقة، الشارع، رقم المبنى، الدور"></textarea></label>
+          <label class="field"><span>رابط الموقع على الخرائط (اختياري)</span><input name="maplink" type="url" class="ltr" placeholder="https://maps.google.com/..."></label>
+          <div class="pin-row"><button type="button" class="btn secondary" id="pin-link">من الرابط</button><button type="button" class="btn secondary" id="pin-addr">من العنوان</button><button type="button" class="btn secondary" id="pin-me">موقعي الحالي</button></div>
+          <input type="hidden" name="dest_lat"><input type="hidden" name="dest_lng">
+          <div class="muted small" id="pin-state">مفيش دبوس لسه. الدبوس بيخلي العميل يشوف المسافة والسواق يفتح الملاحة مباشرة.</div></div>
+        <div class="step-q" data-step="2" hidden><span class="qno">03</span><h2>إيه اللي هيتسلّم؟</h2>
+          <div><div class="chips" id="device-chips"></div><div class="qty-list" id="qty-list"></div></div>
+          <label class="field"><span>الماركة / الموديل <em>*</em></span><input name="brand" type="text" maxlength="120" required placeholder="مثال: Lenovo ThinkPad"></label>
+          <label class="field"><span>تفاصيل الطلب <em>*</em></span><textarea name="details" rows="2" maxlength="1000" required></textarea></label></div>
+        <div class="step-q" data-step="3" hidden><span class="qno">04</span><h2>والحساب؟</h2>
+          <label class="field"><span>المبلغ (ج.م)</span><input name="amount" type="number" min="0" step="0.01" class="ltr" inputmode="decimal"></label>
+          <label class="field"><span>طريقة الدفع</span><select name="paymentmethod"></select></label>
+          <label class="field"><span>حالة الدفع</span><select name="paymentstatus"></select></label></div>
+        <div class="step-q" data-step="4" hidden><span class="qno">05</span><h2>مين هيوصّله؟</h2>
+          <label class="field"><span>السائق</span><select name="driver_id"><option value="">بدون سائق حاليًا</option></select></label>
+          <label class="field"><span>تاريخ استلام الطلب</span><input name="receivedat" type="datetime-local" class="ltr"></label>
+          <label class="field"><span>ملاحظات داخلية</span><textarea name="notes" rows="2" maxlength="1000"></textarea></label></div>
+      </div>
+      <div class="err-text" id="order-err" style="padding:0 28px"></div>
+      <div class="sheet-foot"><button type="button" class="btn secondary" id="step-back">رجوع</button><button type="button" class="btn amber" id="step-next">التالي</button><button class="btn" type="submit" id="order-save" hidden>حفظ الطلب</button></div>
+    </form>
+  </dialog>
+
+  <!-- Order detail drawer -->
+  <dialog id="detail-dlg" class="drawer">
+    <div class="dlg">
+      <div class="dlg-head"><div class="row"><h3 id="d-title"></h3><span id="d-status"></span></div><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
+      <div class="dlg-body stack" id="d-body"></div>
+      <div class="dlg-foot" id="d-foot"></div>
+    </div>
+  </dialog>
+
+  <!-- Staff form -->
+  <dialog id="staff-dlg" class="narrow">
+    <form class="dlg" id="staff-form" novalidate>
+      <div class="dlg-head"><h3 id="staff-title">إضافة حساب مباشر</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
+      <div class="dlg-body stack">
+        <label class="field"><span>الاسم بالكامل <em>*</em></span><input name="full_name" type="text" maxlength="80" required></label>
+        <label class="field"><span>رقم الهاتف</span><input name="phone" type="tel" class="ltr" maxlength="11" placeholder="01xxxxxxxxx"></label>
+        <label class="field" id="login-field"><span>اسم المستخدم أو الإيميل <em>*</em></span><input name="login" type="text" class="ltr" autocapitalize="none" autocomplete="off" placeholder="nasser أو name@company.com"><small class="hint">لو كتبت اسم بس (بدون @) هيتحول لحساب داخلي.</small></label>
+        <label class="field"><span>الدور <em>*</em></span><select name="role"><option value="driver">سائق</option><option value="sales">مبيعات</option><option value="admin">مدير النظام</option></select></label>
+        <label class="field" id="pw-field"><span>كلمة المرور <em>*</em></span>
+          <span class="row"><input name="password" type="text" class="ltr" autocomplete="new-password" minlength="8" style="flex:1"><button type="button" class="btn secondary sm" id="gen-pw">توليد</button></span>
+          <small class="hint">8 أحرف على الأقل. سلّمها للموظف بشكل شخصي.</small>
+        </label>
+        <label class="row" id="active-field" hidden><input type="checkbox" name="active"> <span>الحساب مفعّل</span></label>
+        <div class="err-text" id="staff-err"></div>
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn secondary" data-close>إلغاء</button><button class="btn" type="submit" id="staff-save">حفظ</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="image-dlg" class="wide"><div class="dlg"><div class="dlg-head"><h3>عرض الصورة</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div><div class="dlg-body" style="text-align:center"><img id="image-big" alt="" style="max-height:70vh"></div></div></dialog>
+
+  <dialog id="image-dlg" class="narrow"><div class="dlg"><div class="dlg-head"><h3>عرض الصورة</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div><div class="dlg-body" style="text-align:center"><img id="image-big" alt="" style="max-width:100%;max-height:70vh"></div></div></dialog>
+
+  <div class="print-area" id="print-area"></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/sales.js"></script>
+</body>
+</html>
