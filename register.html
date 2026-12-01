@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>حساب جديد | YAS Order</title>
+  <meta name="theme-color" content="#2d6a78">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="img/icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <main class="login">
+    <form id="reg-form" class="login-card" novalidate autocomplete="on">
+      <div class="login-top"><img src="img/logo.svg" alt="YAS Order"><button type="button" class="icon-btn" id="theme-btn"></button></div>
+      <h1>عمل حساب جديد</h1>
+      <p class="muted small" style="margin:-8px 0 0">املا البيانات دي. بعد ما تسجل، مدير النظام هيوافق على حسابك وبعدها تقدر تدخل.</p>
+      <div class="alert bad" id="reg-alert" hidden></div>
+      <div class="field"><span class="lbl">أنا</span>
+        <div class="role-pick">
+          <label><input type="radio" name="role" value="sales" checked><span>مبيعات</span></label>
+          <label><input type="radio" name="role" value="driver"><span>سائق</span></label>
+        </div>
+      </div>
+      <label class="field"><span>الاسم بالكامل</span><input id="r-name" type="text" maxlength="80" autocomplete="name" required></label>
+      <label class="field"><span>رقم الموبايل (هو اسم الدخول)</span><input id="r-phone" type="tel" class="ltr" inputmode="numeric" maxlength="11" placeholder="01xxxxxxxxx" autocomplete="username" required></label>
+      <label class="field"><span>كلمة المرور (8 حروف أو أرقام على الأقل)</span>
+        <span class="pw-wrap"><input id="r-pw" type="password" class="ltr" autocomplete="new-password" minlength="8" required><button type="button" class="toggle" id="pw-toggle" aria-label="إظهار كلمة المرور"></button></span>
+      </label>
+      <button class="btn block" id="reg-btn" type="submit">إرسال طلب التسجيل</button>
+      <p class="muted small" style="text-align:center">عندك حساب؟ <a href="index.html">سجّل دخول</a></p>
+    </form>
+  </main>
+  <script src="vendor/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/register.js"></script>
+</body>
+</html>

@@ -13,7 +13,7 @@
       ]
     },
     {
-      "source": "/(sales|driver|login)\\.html",
+      "source": "/(sales|driver|login|pending)\\.html",
       "headers": [ { "key": "Cache-Control", "value": "no-store" } ]
     }
   ]

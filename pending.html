@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>في انتظار الموافقة | YAS Order</title>
+  <meta name="theme-color" content="#2d6a78">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="img/icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <main class="login">
+    <div class="login-card" style="text-align:center" id="card" hidden>
+      <div class="login-top"><img src="img/logo.svg" alt="YAS Order"><button type="button" class="icon-btn" id="theme-btn"></button></div>
+      <div class="wait-ico" id="ico"></div>
+      <h1 id="title">طلبك وصل، في انتظار الموافقة</h1>
+      <p id="msg" class="muted" style="font-size:16px;line-height:1.8;margin:0"></p>
+      <div class="alert info" id="live">الصفحة بتتحدث لوحدها. أول ما المدير يوافق هتدخل على طول.</div>
+      <button class="btn secondary block" id="out-btn" type="button">تسجيل خروج</button>
+    </div>
+  </main>
+  <script src="vendor/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/pending.js"></script>
+</body>
+</html>

@@ -20,8 +20,8 @@
 
     <!-- Board -->
     <section class="view" id="view-board" hidden>
-      <div class="view-title"><h1>اللوحة</h1><span class="sub">كل سائق في خط. كل طلب في محطته.</span>
-        <div class="tools"><button class="btn secondary sm" id="show-old" aria-pressed="false">إظهار اللي اتسلّم</button></div></div>
+      <div class="view-title"><h1>اللوحة</h1><span class="sub">كل الطلبات حسب مرحلتها</span>
+        <div class="tools"><select id="b-driver" aria-label="السائق"></select><button class="btn secondary sm" id="show-old" aria-pressed="false">إظهار اللي اتسلّم</button></div></div>
       <div class="board" id="board"></div>
     </section>
 
@@ -136,7 +136,7 @@
   <!-- Staff form -->
   <dialog id="staff-dlg" class="narrow">
     <form class="dlg" id="staff-form" novalidate>
-      <div class="dlg-head"><h3 id="staff-title">إضافة موظف</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
+      <div class="dlg-head"><h3 id="staff-title">إضافة حساب مباشر</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
       <div class="dlg-body stack">
         <label class="field"><span>الاسم بالكامل <em>*</em></span><input name="full_name" type="text" maxlength="80" required></label>
         <label class="field"><span>رقم الهاتف</span><input name="phone" type="tel" class="ltr" maxlength="11" placeholder="01xxxxxxxxx"></label>

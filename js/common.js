@@ -150,7 +150,7 @@
 
   /* auth */
   async function getProfile(user) {
-    const { data, error } = await sb.from('profiles').select('id, full_name, phone, role, active').eq('id', user.id).maybeSingle();
+    const { data, error } = await sb.from('profiles').select('id, full_name, phone, role, active, status').eq('id', user.id).maybeSingle();
     if (error) throw error;
     return data;
   }
@@ -159,6 +159,7 @@
     if (!session) { location.replace('index.html'); return new Promise(() => {}); }
     let profile = null;
     try { profile = await getProfile(session.user); } catch (e) { profile = null; }
+    if (profile && profile.status === 'pending') { location.replace('pending.html'); return new Promise(() => {}); }
     if (!profile || !profile.active) {
       await sb.auth.signOut();
       location.replace('index.html?e=inactive');
@@ -194,7 +195,11 @@
     if (/Failed to fetch|NetworkError|network/i.test(m)) return 'تعذر الاتصال بالخادم، تأكد من الإنترنت وحاول تاني';
     if (/row-level security|permission denied|not allowed|forbidden/i.test(m)) return 'مفيش صلاحية لتنفيذ العملية دي';
     if (/too_many_attempts/.test(m)) return 'محاولات كتير، جرب بعد شوية';
-    if (/email exists/.test(m)) return 'اسم المستخدم أو الإيميل مستخدم قبل كده';
+    if (/email exists/.test(m)) return 'الرقم أو اسم المستخدم ده مسجل قبل كده. لو ده رقمك سجّل دخول، أو كلم المدير.';
+    if (/bad phone/.test(m)) return 'اكتب رقم موبايل صحيح من 11 رقم يبدأ بـ 01';
+    if (/bad name/.test(m)) return 'اكتب اسمك';
+    if (/too many pending/.test(m)) return 'في طلبات تسجيل كتير مستنية دلوقتي، جرب بعدين أو كلم المدير';
+    if (/bad role/.test(m)) return 'اختار مبيعات أو سائق';
     if (/password too short/.test(m)) return 'كلمة المرور لازم تكون 8 أحرف على الأقل';
     if (/bad email/.test(m)) return 'اسم المستخدم غير صالح';
     if (/yourself/.test(m)) return 'مينفعش تعطل أو تقلل صلاحية حسابك أنت';

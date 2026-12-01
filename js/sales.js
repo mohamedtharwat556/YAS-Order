@@ -64,13 +64,17 @@
     state.orders = all;
   }
   async function loadDrivers() {
-    const { data, error } = await sb.from('profiles').select('id, full_name, phone, active').eq('role', 'driver').order('full_name');
+    const { data, error } = await sb.from('profiles').select('id, full_name, phone, active').eq('role', 'driver').neq('status', 'pending').order('full_name');
     if (error) throw error;
     state.drivers = data;
   }
+  async function pendingCount() {
+    const { data } = await sb.rpc('list_staff');
+    if (data) { state.staff = data; paintTeamBadge(); }
+  }
   async function refresh(silent) {
     try {
-      await Promise.all([loadOrders(), loadDrivers()]);
+      await Promise.all([loadOrders(), loadDrivers(), isAdmin && state.view !== 'team' ? pendingCount() : null]);
       if (!silent) Y.toast('تم التحديث');
     } catch (e) {
       Y.toast(Y.errMsg(e), 'error');
@@ -136,23 +140,32 @@
   const STAGE_COL = { 'تم طلبه': 'var(--s-new)', 'تم الشحن': 'var(--s-ship)', 'خرج للتوصيل': 'var(--s-out)', 'تم التوصيل': 'var(--s-done)', 'تعذر التسليم': 'var(--s-fail)' };
   let showOld = false;
   $('#show-old').addEventListener('click', () => { showOld = !showOld; $('#show-old').setAttribute('aria-pressed', showOld); $('#show-old').textContent = showOld ? 'إخفاء اللي اتسلّم' : 'إظهار اللي اتسلّم'; renderBoard(); });
+  let boardDriver = '';
   function renderBoard() {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-    const visible = state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status) || o.status === 'تعذر التسليم' || (o.status === 'تم التوصيل' && (showOld || deliveredAt(o) >= t0)));
-    const lanes = [{ key: '', name: 'مستني سائق', pool: true }].concat(state.drivers.filter((d) => d.active || visible.some((o) => o.driver_id === d.id)).map((d) => ({ key: d.id, name: d.full_name })));
-    const slip = (o) => '<button class="slip ' + STAGE_CLS[o.status] + '" data-id="' + esc(o.id) + '"><span class="id">' + esc(o.id) + '</span><span class="cu">' + esc(o.customer) + '</span><span class="st">' + esc(o.status) + '</span></button>';
-    let h = '<div class="lane-head"><div></div>' + STATUSES.map((s) => '<div><i style="background:' + STAGE_COL[s] + '"></i>' + esc(s) + '</div>').join('') + '</div>';
-    lanes.forEach((l) => {
-      const mine = visible.filter((o) => (l.key ? o.driver_id === l.key : !o.driver_id));
-      if (!mine.length && l.pool) return;
-      const act = mine.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
-      h += '<div class="lane' + (l.pool ? ' pool' : '') + '"><div class="lbl"><b>' + esc(l.name) + '</b><span>' + Y.fmtNum(act) + ' مفتوح</span></div><div class="cells">' +
-        STATUSES.map((s) => '<div class="cell">' + mine.filter((o) => o.status === s).map(slip).join('') + '</div>').join('') + '</div></div>';
+    let visible = state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status) || o.status === 'تعذر التسليم' || (o.status === 'تم التوصيل' && (showOld || deliveredAt(o) >= t0)));
+    const sel = $('#b-driver');
+    const opts = '<option value="">كل السائقين</option><option value="none">مستني سائق</option>' + state.drivers.filter((d) => d.active).map((d) => '<option value="' + esc(d.id) + '">' + esc(d.full_name) + '</option>').join('');
+    if (sel.dataset.sig !== opts) { sel.innerHTML = opts; sel.dataset.sig = opts; }
+    sel.value = boardDriver;
+    if (boardDriver) visible = visible.filter((o) => (boardDriver === 'none' ? !o.driver_id : o.driver_id === boardDriver));
+    const dname = (o) => { if (!o.driver_id) return ''; const d = state.drivers.find((x) => x.id === o.driver_id); return d ? d.full_name : (o.driver || 'سائق'); };
+    const card = (o) => '<button class="ocard" data-id="' + esc(o.id) + '"><span class="r1"><b class="id num">' + esc(o.id) + '</b>' + (o.amount ? '<span class="amt num">' + esc(Y.fmtMoney(o.amount)) + '</span>' : '') + '</span><span class="cu">' + esc(o.customer) + '</span>' +
+      '<span class="dr' + (o.driver_id ? '' : ' none') + '">' + (o.driver_id ? esc(dname(o)) : 'مستني سائق') + '</span></button>';
+    const cols = STATUSES.filter((st) => ACTIVE_STATUSES.includes(st) || visible.some((o) => o.status === st));
+    const kpi = STATUSES.filter((st) => st !== 'تعذر التسليم' || visible.some((o) => o.status === st)).map((st) => '<div class="kpi" style="--c:' + STAGE_COL[st] + '"><span>' + esc(st) + '</span><b class="num">' + Y.fmtNum(visible.filter((o) => o.status === st).length) + '</b></div>').join('');
+    let h = '<div class="kpis">' + kpi + '</div><div class="kb" style="--n:' + cols.length + '">';
+    cols.forEach((st) => {
+      const mine = visible.filter((o) => o.status === st);
+      h += '<section class="kcol' + (mine.length ? '' : ' empty') + '" style="--c:' + STAGE_COL[st] + '"><header><i></i><h3>' + esc(st) + '</h3><span class="n num">' + Y.fmtNum(mine.length) + '</span></header><div class="kbody">' +
+        (mine.length ? mine.map(card).join('') : '<div class="kempty">مفيش طلبات</div>') + '</div></section>';
     });
-    if (!visible.length) h += '<div class="board-empty">اللوحة فاضية. اضغط "طلب جديد" واتحرك.</div>';
+    h += '</div>';
+    if (!state.orders.some((o) => ACTIVE_STATUSES.includes(o.status))) h += '<div class="board-empty">مفيش طلبات شغالة دلوقتي. اضغط "طلب جديد" عشان تبدأ.</div>';
     $('#board').innerHTML = h;
   }
-  $('#board').addEventListener('click', (e) => { const b = e.target.closest('.slip'); if (b) openDetail(b.dataset.id); });
+  $('#b-driver').addEventListener('change', (e) => { boardDriver = e.target.value; renderBoard(); });
+  $('#board').addEventListener('click', (e) => { const b = e.target.closest('.ocard'); if (b) openDetail(b.dataset.id); });
 
   /* ---------- numbers ---------- */
   function periodStart(p) {
@@ -572,10 +585,34 @@
     const { data, error } = await sb.rpc('list_staff');
     if (error) { Y.toast(Y.errMsg(error), 'error'); return; }
     state.staff = data;
-    $('#staff-body').innerHTML = data.map((s) =>
-      '<div class="p"><span class="ini">' + esc((s.full_name || '?').trim().charAt(0)) + '</span><span class="nm">' + esc(s.full_name) + (s.id === me.id ? ' <span class="badge plain">أنت</span>' : '') + '</span><span class="lg">' + esc(Y.displayLogin(s.email)) + (s.phone ? ' · ' + esc(s.phone) : '') + '</span>' +
-      '<span>' + esc(ROLE_LABEL[s.role] || s.role) + ' ' + (s.active ? '<span class="badge s-done">مفعّل</span>' : '<span class="badge s-failed">متوقف</span>') + '</span><span class="muted small">' + (s.last_sign_in_at ? 'آخر دخول ' + Y.fmtDateTime(s.last_sign_in_at) : 'لم يدخل بعد') + '</span>' +
-      '<span class="acts"><button class="link" data-sa="edit" data-id="' + s.id + '">تعديل</button><button class="link" data-sa="pw" data-id="' + s.id + '">كلمة مرور جديدة</button></span></div>').join('');
+    paintTeamBadge();
+    const row = (s) => {
+      const pend = s.status === 'pending';
+      const st = pend ? '<span class="badge s-wait">في انتظار الموافقة</span>' : (s.active ? '<span class="badge s-done">مفعّل</span>' : '<span class="badge s-failed">' + (s.status === 'rejected' ? 'مرفوض / متوقف' : 'متوقف') + '</span>');
+      const acts = pend
+        ? '<button class="btn sm" data-sa="approve" data-id="' + s.id + '">قبول</button><button class="link no" data-sa="reject" data-id="' + s.id + '">رفض</button><button class="link no" data-sa="del" data-id="' + s.id + '">حذف</button>'
+        : '<button class="link" data-sa="edit" data-id="' + s.id + '">تعديل</button><button class="link" data-sa="pw" data-id="' + s.id + '">كلمة مرور جديدة</button>' + (s.id === me.id ? '' : (s.status === 'rejected' ? '<button class="link ok" data-sa="approve" data-id="' + s.id + '">قبول</button>' : '') + '<button class="link no" data-sa="del" data-id="' + s.id + '">حذف</button>');
+      return '<div class="p' + (pend ? ' pend' : '') + '"><span class="ini">' + esc((s.full_name || '?').trim().charAt(0)) + '</span><span class="nm">' + esc(s.full_name) + (s.id === me.id ? ' <span class="badge plain">أنت</span>' : '') + '</span><span class="lg">' + esc(Y.displayLogin(s.email)) + (s.phone && Y.displayLogin(s.email) !== s.phone ? ' · ' + esc(s.phone) : '') + '</span>' +
+        '<span>' + esc(ROLE_LABEL[s.role] || s.role) + ' ' + st + '</span><span class="muted small">' + (pend ? 'سجّل ' + Y.fmtDateTime(s.created_at) : (s.last_sign_in_at ? 'آخر دخول ' + Y.fmtDateTime(s.last_sign_in_at) : 'لم يدخل بعد')) + '</span>' +
+        '<span class="acts">' + acts + '</span></div>';
+    };
+    const pending = data.filter((s) => s.status === 'pending'), rest = data.filter((s) => s.status !== 'pending');
+    $('#staff-body').innerHTML = (pending.length ? '<div class="staff-pending"><h4>طلبات تسجيل مستنية موافقتك (' + Y.fmtNum(pending.length) + ')</h4>' + pending.map(row).join('') + '</div>' : '<div class="alert info" style="margin-bottom:18px">مفيش طلبات تسجيل مستنية.</div>') + rest.map(row).join('');
+  }
+  function paintTeamBadge() {
+    const n = state.staff.filter((s) => s.status === 'pending').length;
+    let c = document.querySelector('#nav-team .cnt');
+    if (!c) { c = document.createElement('span'); c.className = 'cnt'; $('#nav-team').appendChild(c); }
+    c.textContent = Y.fmtNum(n); c.hidden = !n;
+  }
+  async function staffAction(s, act) {
+    if (act === 'del' && !(await Y.confirmBox('حذف حساب ' + s.full_name + ' نهائيًا؟', 'حذف', true))) return;
+    if (act === 'reject' && !(await Y.confirmBox('رفض طلب ' + s.full_name + '؟', 'رفض', true))) return;
+    const fn = { approve: 'approve_staff', reject: 'reject_staff', del: 'delete_staff' }[act];
+    const { error } = await sb.rpc(fn, { p_id: s.id });
+    if (error) { Y.toast(Y.errMsg(error), 'error'); return; }
+    Y.toast(act === 'approve' ? 'تمت الموافقة. تقدر يدخل دلوقتي' : act === 'reject' ? 'تم الرفض' : 'تم الحذف', 'success');
+    await Promise.all([loadStaff(), loadDrivers()]); fillFilters();
   }
   const staffDlg = $('#staff-dlg'), staffForm = $('#staff-form');
   let staffEditing = null;
@@ -594,7 +631,7 @@
   $('#staff-body').addEventListener('click', (e) => {
     const b = e.target.closest('[data-sa]'); if (!b) return;
     const s = state.staff.find((x) => x.id === b.dataset.id); if (!s) return;
-    if (b.dataset.sa === 'edit') openStaff(s); else resetPassword(s);
+    if (b.dataset.sa === 'edit') openStaff(s); else if (b.dataset.sa === 'pw') resetPassword(s); else staffAction(s, b.dataset.sa);
   });
   function showCredentials(title, login, pw) {
     const d = document.createElement('dialog'); d.className = 'narrow';
