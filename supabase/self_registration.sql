@@ -56,7 +56,7 @@ create or replace function public.create_staff(p_email text, p_password text, p_
 language plpgsql security definer set search_path = public, auth, extensions as $$
 declare uid uuid := gen_random_uuid(); em text := lower(btrim(p_email));
 begin
-  if public.app_role() <> 'admin' then raise exception 'forbidden'; end if;
+  if public.app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
   if p_role not in ('admin','sales','driver') then raise exception 'bad role'; end if;
   if length(coalesce(p_password,'')) < 8 then raise exception 'password too short'; end if;
   if em !~ '^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$' then raise exception 'bad email'; end if;
@@ -75,7 +75,7 @@ end $$;
 create or replace function public.update_staff(p_id uuid, p_name text, p_phone text, p_role text, p_active boolean) returns void
 language plpgsql security definer set search_path = public, auth as $$
 begin
-  if public.app_role() <> 'admin' then raise exception 'forbidden'; end if;
+  if public.app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
   if p_role not in ('admin','sales','driver') then raise exception 'bad role'; end if;
   if p_id = auth.uid() and (p_active is false or p_role <> 'admin') then raise exception 'cannot demote or disable yourself'; end if;
   update public.profiles set full_name = btrim(p_name), phone = nullif(btrim(coalesce(p_phone,'')),''), role = p_role,
@@ -86,7 +86,7 @@ end $$;
 create or replace function public.approve_staff(p_id uuid) returns void
 language plpgsql security definer set search_path = public, auth as $$
 begin
-  if public.app_role() <> 'admin' then raise exception 'forbidden'; end if;
+  if public.app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
   update public.profiles set active = true, status = 'approved' where id = p_id;
   update auth.users set banned_until = null where id = p_id;
 end $$;
@@ -94,7 +94,7 @@ end $$;
 create or replace function public.reject_staff(p_id uuid) returns void
 language plpgsql security definer set search_path = public, auth as $$
 begin
-  if public.app_role() <> 'admin' then raise exception 'forbidden'; end if;
+  if public.app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
   if p_id = auth.uid() then raise exception 'cannot demote or disable yourself'; end if;
   update public.profiles set active = false, status = 'rejected' where id = p_id;
   update auth.users set banned_until = 'infinity'::timestamptz where id = p_id;
@@ -103,7 +103,7 @@ end $$;
 create or replace function public.delete_staff(p_id uuid) returns void
 language plpgsql security definer set search_path = public, auth as $$
 begin
-  if public.app_role() <> 'admin' then raise exception 'forbidden'; end if;
+  if public.app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
   if p_id = auth.uid() then raise exception 'cannot demote or disable yourself'; end if;
   delete from auth.users where id = p_id;
 end $$;
@@ -119,5 +119,13 @@ revoke execute on function public.approve_staff(uuid), public.reject_staff(uuid)
 grant execute on function public.approve_staff(uuid), public.reject_staff(uuid), public.delete_staff(uuid), public.list_staff(), public.update_staff(uuid,text,text,text,boolean), public.create_staff(text,text,text,text,text) to authenticated;
 revoke execute on function public.register_staff(text,text,text,text) from public;
 grant execute on function public.register_staff(text,text,text,text) to anon, authenticated;
+
+create or replace function public.set_staff_password(p_id uuid, p_password text) returns void
+language plpgsql security definer set search_path = public, auth, extensions as $$
+begin
+  if public.app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  if length(coalesce(p_password,'')) < 8 then raise exception 'password too short'; end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')), updated_at = now() where id = p_id;
+end $$;
 
 commit;
