@@ -28,7 +28,7 @@
     if (!silent) Y.toast('تم التحديث');
   }
   $('#refresh-btn').addEventListener('click', () => load(false));
-  setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) load(true); }, 40000);
+  setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]') && !document.querySelector('.hd:active')) load(true); }, 40000);
 
   function itemsText(o) {
     if (Array.isArray(o.items) && o.items.length) return o.items.map((i) => i.type + (i.qty ? ' ×' + i.qty : '')).join('، ');
@@ -37,39 +37,45 @@
 
   /* ---------- render ---------- */
   $('#tabs').addEventListener('click', (e) => {
-    const b = e.target.closest('.tab'); if (!b) return;
-    tab = b.dataset.t; $$('#tabs .tab').forEach((t) => t.classList.toggle('active', t === b)); render();
+    const b = e.target.closest('button'); if (!b) return;
+    tab = b.dataset.t; $$('#tabs button').forEach((t) => t.classList.toggle('on', t === b)); render(); $('#list').scrollLeft = 0;
   });
   function render() {
     const act = orders.filter((o) => Y.ACTIVE_STATUSES.includes(o.status));
     const done = orders.filter((o) => o.status === 'تم التوصيل');
-    $('#s-total').textContent = Y.fmtNum(orders.length);
-    $('#s-active').textContent = Y.fmtNum(act.length);
-    $('#s-done').textContent = Y.fmtNum(done.length);
+    $('#d-sum').textContent = 'سائق · ' + Y.fmtNum(act.length) + ' مفتوح · ' + Y.fmtNum(done.length) + ' اتسلّم';
     const list = tab === 'active' ? act.slice().reverse() : orders.filter((o) => !Y.ACTIVE_STATUSES.includes(o.status));
-    $('#list').innerHTML = list.map(card).join('');
+    $('#list').innerHTML = list.map((o, i) => page(o, i, list.length)).join('');
+    $('#list').hidden = !list.length;
+    $('#dots').hidden = !list.length;
+    paintDots();
     const empty = $('#empty');
     empty.hidden = list.length > 0;
-    empty.innerHTML = icon('truck') + '<div>' + (tab === 'active' ? 'مفيش طلبات متاحة دلوقتي. هتظهر هنا أول ما تتسند لك.' : 'مفيش طلبات منتهية لسه.') + '</div>';
+    empty.innerHTML = icon('truck') + '<h2>' + (tab === 'active' ? 'مفيش توصيلات دلوقتي' : 'مفيش طلبات منتهية لسه') + '</h2><div>' + (tab === 'active' ? 'هتظهر هنا أول ما تتسند لك طلبات.' : 'اللي تخلّصه هيتسجّل هنا.') + '</div>';
   }
-  function card(o) {
+  function paintDots() {
+    const pg = $('#list'); const n = pg.children.length;
+    const w = pg.clientWidth || 1; const idx = Math.min(n - 1, Math.max(0, Math.round(Math.abs(pg.scrollLeft) / w)));
+    $('#dots').innerHTML = Array.from({ length: n }, (_, k) => '<i class="' + (k === idx ? 'on' : '') + '"></i>').join('') + '<span>' + Y.fmtNum(n ? idx + 1 : 0) + ' / ' + Y.fmtNum(n) + '</span>';
+  }
+  $('#list').addEventListener('scroll', paintDots, { passive: true });
+  function page(o, i, n) {
     const out = o.status === 'خرج للتوصيل';
     const canStart = o.status === 'تم طلبه' || o.status === 'تم الشحن';
-    let btns = '';
-    if (canStart) btns += '<button class="btn" data-a="start" data-id="' + esc(o.id) + '">' + icon('truck') + 'بدء التوصيل</button>';
-    if (out) btns += '<button class="btn ok" data-a="deliver" data-id="' + esc(o.id) + '">' + icon('check') + 'تم التسليم</button><button class="btn secondary" data-a="fail" data-id="' + esc(o.id) + '">تعذر التسليم</button>';
-    return '<article class="card order-card">' +
-      '<div class="head"><span class="id num">' + esc(o.id) + '</span>' + Y.statusBadge(o.status) + '</div>' +
-      '<div class="who">' + esc(o.customer) + '</div>' +
+    let act = '';
+    if (canStart) act = '<div class="slide" data-a="start" data-id="' + esc(o.id) + '"><span class="lb">اسحب لبدء التوصيل</span><button type="button" class="hd" aria-label="بدء التوصيل">' + icon('truck') + '</button></div>';
+    if (out) act = '<div class="slide ok" data-a="deliver" data-id="' + esc(o.id) + '"><span class="lb">اسحب لتأكيد التسليم</span><button type="button" class="hd" aria-label="تأكيد التسليم">' + icon('check') + '</button></div><button class="fail-link" data-a="fail" data-id="' + esc(o.id) + '">تعذر التسليم</button>';
+    return '<section class="pg" data-id="' + esc(o.id) + '">' +
+      '<div class="no"><span>محطة ' + Y.fmtNum(i + 1) + ' من ' + Y.fmtNum(n) + '</span>' + Y.statusBadge(o.status) + '</div>' +
+      '<div class="big-id">' + esc(o.id) + '</div>' +
+      '<h2>' + esc(o.customer) + '</h2>' +
       '<div class="addr">' + esc(o.address) + '</div>' +
-      '<div class="meta">' + esc(itemsText(o)) + (o.brand ? ' · ' + esc(o.brand) : '') + '</div>' +
-      (o.paymentstatus !== 'مدفوع' ? '<div class="meta"><b style="color:var(--warn)">' + esc(o.paymentmethod || '') + ' · ' + esc(o.paymentstatus || 'غير مدفوع') + (o.amount ? ' · ' + Y.fmtMoney(o.amount) : '') + '</b></div>' : '') +
-      (o.notes ? '<div class="meta">ملاحظة: ' + esc(o.notes) + '</div>' : '') +
-      (o.status === 'تعذر التسليم' && o.failure_reason ? '<div class="alert bad">' + esc(o.failure_reason) + '</div>' : '') +
-      '<div class="btns">' +
-      '<a class="btn secondary" href="tel:' + esc(o.phone) + '">' + icon('phone') + 'اتصال</a>' +
-      '<a class="btn secondary" href="' + esc(Y.mapsHref(o)) + '" target="_blank" rel="noopener">' + icon('nav') + 'الخريطة</a>' +
-      '</div>' + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</article>';
+      '<div class="what">' + esc(itemsText(o)) + (o.brand ? ' · ' + esc(o.brand) : '') + '</div>' +
+      (o.paymentstatus !== 'مدفوع' ? '<div class="pay">' + esc(o.paymentmethod || '') + ' · ' + esc(o.paymentstatus || 'غير مدفوع') + (o.amount ? ' · ' + Y.fmtMoney(o.amount) : '') + '</div>' : '') +
+      (o.notes ? '<div class="note">' + esc(o.notes) + '</div>' : '') +
+      (o.status === 'تعذر التسليم' && o.failure_reason ? '<div class="note">' + esc(o.failure_reason) + '</div>' : '') +
+      '<div class="acts"><a href="tel:' + esc(o.phone) + '">' + icon('phone') + 'اتصال</a><a href="' + esc(Y.mapsHref(o)) + '" target="_blank" rel="noopener">' + icon('nav') + 'الخريطة</a></div>' +
+      act + '</section>';
   }
 
   async function update(o, patch, status, note) {
@@ -83,15 +89,37 @@
     return data;
   }
 
-  $('#list').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-a]'); if (!b) return;
-    const o = orders.find((x) => x.id === b.dataset.id); if (!o) return;
-    if (b.dataset.a === 'start') {
-      b.disabled = true;
-      try { await update(o, null, 'خرج للتوصيل'); Y.toast('تم بدء التوصيل', 'success'); render(); if (!watchId) startSharing(true); } catch (x) { Y.toast(Y.errMsg(x), 'error'); b.disabled = false; }
-    } else if (b.dataset.a === 'deliver') { openDeliver(o);
-    } else if (b.dataset.a === 'fail') { current = o; $('#fail-reason').value = ''; $('#fail-note').value = ''; $('#fail-err').textContent = ''; $('#fail-dlg').showModal(); }
-  });
+  async function act(kind, id, el) {
+    const o = orders.find((x) => x.id === id); if (!o) return;
+    if (kind === 'start') {
+      try { await update(o, null, 'خرج للتوصيل'); Y.toast('تم بدء التوصيل', 'success'); render(); if (!watchId) startSharing(true); } catch (x) { Y.toast(Y.errMsg(x), 'error'); render(); }
+    } else if (kind === 'deliver') { openDeliver(o); render();
+    } else if (kind === 'fail') { current = o; $('#fail-reason').value = ''; $('#fail-note').value = ''; $('#fail-err').textContent = ''; $('#fail-dlg').showModal(); }
+  }
+  $('#list').addEventListener('click', (e) => { const b = e.target.closest('.fail-link'); if (b) act('fail', b.dataset.id); });
+  /* slide to confirm */
+  (function () {
+    let drag = null;
+    const list = $('#list');
+    list.addEventListener('pointerdown', (e) => {
+      const hd = e.target.closest('.hd'); if (!hd) return;
+      const box = hd.parentElement; hd.setPointerCapture(e.pointerId);
+      drag = { hd, box, x0: e.clientX, max: box.clientWidth - 66, dx: 0 };
+    });
+    list.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      drag.dx = Math.max(0, Math.min(drag.max, drag.x0 - e.clientX));
+      drag.hd.style.transform = 'translateX(' + (-drag.dx) + 'px)';
+    });
+    const end = () => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      if (d.dx >= d.max * 0.82) { d.hd.style.transform = 'translateX(' + (-d.max) + 'px)'; act(d.box.dataset.a, d.box.dataset.id); }
+      else { d.hd.style.transition = 'transform .2s'; d.hd.style.transform = ''; setTimeout(() => { d.hd.style.transition = ''; }, 250); }
+    };
+    list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
+    list.addEventListener('keydown', (e) => { const hd = e.target.closest('.hd'); if (hd && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(hd.parentElement.dataset.a, hd.parentElement.dataset.id); } });
+  })();
 
   /* ---------- failure ---------- */
   $('#fail-form').addEventListener('submit', async (e) => {

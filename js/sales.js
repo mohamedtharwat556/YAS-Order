@@ -8,13 +8,14 @@
   const me = ctx.profile;
   const isAdmin = me.role === 'admin';
 
-  const state = { orders: [], drivers: [], view: 'orders', period: 'today', page: 1, pageSize: 25, selected: new Set(), staff: [], charts: {} };
+  const state = { orders: [], drivers: [], view: 'board', period: 'today', page: 1, pageSize: 30, selected: new Set(), staff: [], charts: {} };
 
   /* ---------- shell ---------- */
   $('#shell').hidden = false;
   hydrateIcons();
-  $('#menu-btn').innerHTML = icon('menu');
   $('#refresh-btn').innerHTML = icon('refresh');
+  $('#logout-btn').innerHTML = icon('logout');
+  $('#plus-i').innerHTML = icon('plus');
   Y.bindThemeToggle($('#theme-btn'));
   $('#u-avatar').textContent = (me.full_name || '?').trim().charAt(0);
   $('#u-name').textContent = me.full_name;
@@ -22,35 +23,24 @@
   if (isAdmin) $('#nav-team').hidden = false;
   $('#logout-btn').addEventListener('click', Y.logout);
 
-  const sidebar = $('#sidebar'), scrim = $('#scrim');
-  const closeMenu = () => { sidebar.classList.remove('open'); scrim.classList.remove('show'); };
-  $('#menu-btn').addEventListener('click', () => { sidebar.classList.add('open'); scrim.classList.add('show'); });
-  scrim.addEventListener('click', closeMenu);
-
   document.addEventListener('click', (e) => {
     const c = e.target.closest('[data-close]');
     if (c) { const d = c.closest('dialog'); if (d) d.close(); }
   });
 
-  const TITLES = {
-    dashboard: ['لوحة الإحصائيات', 'نظرة عامة على أداء المبيعات والتوصيل'],
-    orders: ['الطلبات', 'تابع كل الطلبات وحالة التوصيل'],
-    team: ['الفريق', 'إدارة حسابات المبيعات والسائقين'],
-  };
+  const VIEWS = ['board', 'orders', 'dashboard', 'team'];
   function go(view) {
-    if (view === 'team' && !isAdmin) view = 'orders';
-    if (!TITLES[view]) view = 'orders';
+    if (view === 'team' && !isAdmin) view = 'board';
+    if (!VIEWS.includes(view)) view = 'board';
     state.view = view;
-    ['dashboard', 'orders', 'team'].forEach((v) => { $('#view-' + v).hidden = v !== view; });
-    $$('.nav-item[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
-    $('#page-title').textContent = TITLES[view][0];
-    $('#page-sub').textContent = TITLES[view][1];
+    VIEWS.forEach((v) => { $('#view-' + v).hidden = v !== view; });
+    $$('.stop[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
     if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view);
-    closeMenu();
+    window.scrollTo(0, 0);
     render();
   }
-  $$('.nav-item[data-view]').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
-  $$('[data-action="new-order"]').forEach((b) => b.addEventListener('click', () => { closeMenu(); openOrderForm(null); }));
+  $$('.stop[data-view]').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
+  $$('[data-action="new-order"]').forEach((b) => b.addEventListener('click', () => openOrderForm(null)));
   window.addEventListener('hashchange', () => go(location.hash.slice(1)));
 
   /* ---------- data ---------- */
@@ -91,14 +81,48 @@
   $('#refresh-btn').addEventListener('click', () => refresh(false));
 
   /* ---------- render router ---------- */
+  const bar = (n, m) => Math.max(0, Math.min(100, m ? Math.round(n / m * 100) : 0));
+  function sayLine() {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const today = state.orders.filter((o) => odate(o) >= t0);
+    const out = state.orders.filter((o) => o.status === 'خرج للتوصيل').length;
+    const done = today.filter((o) => o.status === 'تم التوصيل').length;
+    const open = state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
+    $('#say').innerHTML = 'النهاردة <b>' + Y.fmtNum(today.length) + '</b> طلبات اتسجّلت، <b>' + Y.fmtNum(done) + '</b> اتسلّم، و<b>' + Y.fmtNum(out) + '</b> في الطريق. فاضل <b>' + Y.fmtNum(open) + '</b> مفتوح.';
+  }
   function render() {
     $('#nav-count').textContent = Y.fmtNum(state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status)).length);
-    if (state.view === 'dashboard') renderDashboard();
+    sayLine();
+    if (state.view === 'board') renderBoard();
+    else if (state.view === 'dashboard') renderDashboard();
     else if (state.view === 'orders') renderOrders();
     else if (state.view === 'team') loadStaff();
   }
 
-  /* ---------- dashboard ---------- */
+  /* ---------- board: one lane per driver ---------- */
+  const STAGE_CLS = { 'تم طلبه': 's-new', 'تم الشحن': 's-shipped', 'خرج للتوصيل': 's-out', 'تم التوصيل': 's-done', 'تعذر التسليم': 's-failed' };
+  const STAGE_COL = { 'تم طلبه': 'var(--blue)', 'تم الشحن': 'var(--amber)', 'خرج للتوصيل': 'var(--teal)', 'تم التوصيل': 'var(--ok)', 'تعذر التسليم': 'var(--bad)' };
+  let showOld = false;
+  $('#show-old').addEventListener('click', () => { showOld = !showOld; $('#show-old').setAttribute('aria-pressed', showOld); $('#show-old').textContent = showOld ? 'إخفاء اللي اتسلّم' : 'إظهار اللي اتسلّم'; renderBoard(); });
+  function renderBoard() {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const visible = state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status) || o.status === 'تعذر التسليم' || (o.status === 'تم التوصيل' && (showOld || odate(o) >= t0)));
+    const lanes = [{ key: '', name: 'مستني سائق', pool: true }].concat(state.drivers.filter((d) => d.active || visible.some((o) => o.driver_id === d.id)).map((d) => ({ key: d.id, name: d.full_name })));
+    const slip = (o) => '<button class="slip ' + STAGE_CLS[o.status] + '" data-id="' + esc(o.id) + '"><span class="id">' + esc(o.id) + '</span><span class="cu">' + esc(o.customer) + '</span><span class="st">' + esc(o.status) + '</span></button>';
+    let h = '<div class="lane-head"><div></div>' + STATUSES.map((s) => '<div><i style="background:' + STAGE_COL[s] + '"></i>' + esc(s) + '</div>').join('') + '</div>';
+    lanes.forEach((l) => {
+      const mine = visible.filter((o) => (l.key ? o.driver_id === l.key : !o.driver_id));
+      if (!mine.length && l.pool) return;
+      const act = mine.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
+      h += '<div class="lane' + (l.pool ? ' pool' : '') + '"><div class="lbl"><b>' + esc(l.name) + '</b><span>' + Y.fmtNum(act) + ' مفتوح</span></div><div class="cells">' +
+        STATUSES.map((s) => '<div class="cell">' + mine.filter((o) => o.status === s).map(slip).join('') + '</div>').join('') + '</div></div>';
+    });
+    if (!visible.length) h += '<div class="board-empty">اللوحة فاضية. اضغط "طلب جديد" واتحرك.</div>';
+    $('#board').innerHTML = h;
+  }
+  $('#board').addEventListener('click', (e) => { const b = e.target.closest('.slip'); if (b) openDetail(b.dataset.id); });
+
+  /* ---------- numbers ---------- */
   function periodStart(p) {
     const d = new Date();
     if (p === 'today') { d.setHours(0, 0, 0, 0); return d; }
@@ -107,60 +131,40 @@
     return null;
   }
   $('#period-tabs').addEventListener('click', (e) => {
-    const b = e.target.closest('.tab'); if (!b) return;
+    const b = e.target.closest('button'); if (!b) return;
     state.period = b.dataset.p;
-    $$('#period-tabs .tab').forEach((t) => t.classList.toggle('active', t === b));
+    $$('#period-tabs button').forEach((t) => t.classList.toggle('on', t === b));
     renderDashboard();
   });
-  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 
   function renderDashboard() {
     const start = periodStart(state.period);
     const list = state.orders.filter((o) => !start || odate(o) >= start);
     const count = (s) => list.filter((o) => o.status === s).length;
-    const active = state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
-    const unpaid = list.filter((o) => o.paymentstatus !== 'مدفوع').length;
     const sum = list.reduce((a, o) => a + (Number(o.amount) || 0), 0);
-    const card = (cls, ico, label, value, foot) => '<div class="card stat ' + cls + '"><span class="ico">' + icon(ico) + '</span><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="foot">' + foot + '</div></div>';
-    $('#stats').innerHTML =
-      card('', 'box', 'إجمالي الطلبات', Y.fmtNum(list.length), 'في الفترة المحددة') +
-      card('warn', 'clock', 'قيد التنفيذ الآن', Y.fmtNum(active), 'كل الفترات') +
-      card('ok', 'check', 'تم التوصيل', Y.fmtNum(count('تم التوصيل')), list.length ? Math.round(count('تم التوصيل') / list.length * 100) + '% من الطلبات' : 'لا توجد طلبات') +
-      card('bad', 'alert', 'تعذر التسليم', Y.fmtNum(count('تعذر التسليم')), 'تحتاج متابعة') +
-      card('warn', 'file', 'غير مدفوع بالكامل', Y.fmtNum(unpaid), 'طلبات في الفترة') +
-      card('', 'chart', 'إجمالي المبالغ', Y.fmtMoney(sum), 'المبالغ المسجلة فقط');
-
-    Chart.defaults.font.family = "'IBM Plex Sans Arabic', Tahoma, sans-serif";
-    Chart.defaults.color = cssVar('--muted');
-    Object.values(state.charts).forEach((c) => c.destroy());
-    const colors = [cssVar('--brand'), '#f5a800', '#0c7a86', cssVar('--ok'), cssVar('--bad')];
-    state.charts.status = new Chart($('#chart-status'), {
-      type: 'doughnut',
-      data: { labels: STATUSES, datasets: [{ data: list.length ? STATUSES.map(count) : [1], backgroundColor: list.length ? colors : [cssVar('--line')], borderWidth: 2, borderColor: cssVar('--surface') }] },
-      options: { maintainAspectRatio: false, cutout: '58%', plugins: { tooltip: { enabled: list.length > 0 }, legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'rect', padding: 14 } } } },
-    });
+    const unpaid = list.filter((o) => o.paymentstatus !== 'مدفوع').length;
+    $('#lead').innerHTML = 'اتسجّل <b>' + Y.fmtNum(list.length) + '</b> طلب، اتسلّم منهم <b>' + Y.fmtNum(count('تم التوصيل')) + '</b>، وتعذّر <b>' + Y.fmtNum(count('تعذر التسليم')) + '</b>. الفلوس المسجّلة <b>' + Y.fmtMoney(sum) + '</b>، و<b>' + Y.fmtNum(unpaid) + '</b> منهم مش مدفوعين بالكامل.';
+    $('#bars').innerHTML = STATUSES.map((s) => '<div class="b" style="--c:' + STAGE_COL[s] + '"><span>' + esc(s) + '</span><span class="t"><i style="width:' + bar(count(s), list.length) + '%"></i></span><em>' + Y.fmtNum(count(s)) + '</em></div>').join('');
     const days = [];
     for (let i = 13; i >= 0; i--) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); days.push(d); }
     const dayKey = (d) => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
     const perDay = {}; state.orders.forEach((o) => { const k = dayKey(odate(o)); perDay[k] = (perDay[k] || 0) + 1; });
-    state.charts.days = new Chart($('#chart-days'), {
-      type: 'bar',
-      data: { labels: days.map((d) => d.getDate() + '/' + (d.getMonth() + 1)), datasets: [{ label: 'الطلبات', data: days.map((d) => perDay[dayKey(d)] || 0), backgroundColor: cssVar('--brand'), borderRadius: 0, maxBarThickness: 22 }] },
-      options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: cssVar('--line') } }, x: { grid: { display: false } } } },
-    });
-
-    $('#drivers-period').textContent = { today: 'اليوم', week: 'آخر 7 أيام', month: 'آخر 30 يوم', all: 'كل الفترات' }[state.period];
-    const rows = state.drivers.map((d) => {
+    const mx = Math.max(1, ...days.map((d) => perDay[dayKey(d)] || 0));
+    $('#ticks').innerHTML = days.map((d) => { const n = perDay[dayKey(d)] || 0; return '<div style="height:' + (n ? Math.max(4, Math.round(n / mx * 100)) : 2) + '%"><span>' + (n || '') + '</span></div>'; }).join('');
+    $('#tick-lbl').innerHTML = days.map((d) => '<span>' + d.getDate() + '</span>').join('');
+    $('#drivers-period').textContent = '/ ' + { today: 'النهاردة', week: 'آخر 7 أيام', month: 'آخر 30 يوم', all: 'كل الفترات' }[state.period];
+    let h = '<div class="h">السائق</div><div class="h">الطلبات</div><div class="h">اتسلّم</div><div class="h hide-m">تعذر</div><div class="h">النجاح</div>';
+    state.drivers.forEach((d) => {
       const mine = list.filter((o) => o.driver_id === d.id);
       const done = mine.filter((o) => o.status === 'تم التوصيل').length;
       const failed = mine.filter((o) => o.status === 'تعذر التسليم').length;
-      const prog = mine.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
+      const closed = done + failed;
       const rated = mine.filter((o) => o.driver_rating);
       const avg = rated.length ? rated.reduce((a, o) => a + o.driver_rating, 0) / rated.length : 0;
-      const closed = done + failed;
-      return '<tr><td><b>' + esc(d.full_name) + '</b>' + (d.active ? '' : ' <span class="badge plain s-failed">متوقف</span>') + '</td><td>' + mine.length + '</td><td>' + done + '</td><td>' + prog + '</td><td>' + failed + '</td><td>' + (closed ? Math.round(done / closed * 100) + '%' : '—') + '</td><td>' + (avg ? Y.stars(Math.round(avg)) + ' <span class="muted small num">' + avg.toFixed(1) + '</span>' : '—') + '</td></tr>';
+      h += '<div class="nm">' + esc(d.full_name) + (d.active ? '' : ' <span class="badge plain s-failed">متوقف</span>') + (avg ? '<div>' + Y.stars(Math.round(avg)) + '</div>' : '') + '</div><div class="n">' + mine.length + '</div><div class="n">' + done + '</div><div class="n hide-m">' + failed + '</div><div class="n">' + (closed ? Math.round(done / closed * 100) + '%' : '—') + '</div>';
     });
-    $('#drivers-body').innerHTML = rows.length ? rows.join('') : '<tr><td colspan="7" class="empty">لسه مفيش سائقين. ضيفهم من صفحة الفريق.</td></tr>';
+    if (!state.drivers.length) h += '<div class="muted" style="grid-column:1/-1;padding:14px 0">لسه مفيش سائقين. ضيفهم من صفحة الفريق.</div>';
+    $('#drivers-body').innerHTML = h;
   }
 
   /* ---------- orders list ---------- */
@@ -194,30 +198,27 @@
   }
   function renderOrders() {
     const list = filtered();
-    const pages = Math.max(1, Math.ceil(list.length / state.pageSize));
-    if (state.page > pages) state.page = pages;
-    const slice = list.slice((state.page - 1) * state.pageSize, state.page * state.pageSize);
-    $('#orders-body').innerHTML = slice.map((o) => {
+    const shown = state.page * state.pageSize;
+    const slice = list.slice(0, shown);
+    let h = '', lastDay = '';
+    slice.forEach((o) => {
       const dn = driverName(o);
-      return '<tr class="clickable" data-id="' + esc(o.id) + '">' +
-        '<td><input type="checkbox" class="sel" data-id="' + esc(o.id) + '"' + (state.selected.has(o.id) ? ' checked' : '') + ' aria-label="تحديد"></td>' +
-        '<td><b class="num">' + esc(o.id) + '</b></td>' +
-        '<td>' + esc(o.customer) + '<div class="sub num">' + esc(o.phone) + '</div></td>' +
-        '<td class="hide-sm">' + esc(itemsText(o)) + '<div class="sub">' + esc(o.brand || '') + '</div></td>' +
-        '<td class="hide-sm">' + (dn ? esc(dn) : '<span class="muted">—</span>') + '</td>' +
-        '<td>' + Y.statusBadge(o.status) + '</td>' +
-        '<td class="hide-sm">' + Y.payBadge(o.paymentstatus || 'غير مدفوع') + (o.amount ? '<div class="sub">' + Y.fmtMoney(o.amount) + '</div>' : '') + '</td>' +
-        '<td class="hide-sm"><span class="sub">' + Y.fmtDateTime(o.receivedat || o.created_at) + '</span></td>' +
-        '<td class="actions"><button class="btn sm secondary" data-act="view">عرض</button></td></tr>';
-    }).join('');
+      const day = Y.fmtDate(o.receivedat || o.created_at);
+      if (day !== lastDay) { h += '<div class="day"><span>' + day + '</span></div>'; lastDay = day; }
+      h += '<div class="entry" data-id="' + esc(o.id) + '">' +
+        '<span class="id">' + esc(o.id) + '</span>' +
+        '<div class="cu"><b>' + esc(o.customer) + '</b><span>' + esc(o.phone) + '</span></div>' +
+        '<div class="it">' + esc(itemsText(o)) + '<span>' + (dn ? 'السائق: ' + esc(dn) : 'من غير سائق') + (o.brand ? ' · ' + esc(o.brand) : '') + '</span></div>' +
+        '<div class="stt">' + Y.statusBadge(o.status) + '</div>' +
+        '<div class="am">' + (o.amount ? esc(Y.fmtMoney(o.amount)) : '') + '<small>' + Y.payBadge(o.paymentstatus || 'غير مدفوع') + '</small></div>' +
+        '<span class="ck"><input type="checkbox" class="sel" data-id="' + esc(o.id) + '"' + (state.selected.has(o.id) ? ' checked' : '') + ' aria-label="تحديد"></span></div>';
+    });
+    $('#orders-body').innerHTML = h;
     const empty = $('#orders-empty');
     empty.hidden = list.length > 0;
-    if (!list.length) {
-      empty.innerHTML = icon('box') + '<div>' + (state.orders.length ? 'مفيش طلبات مطابقة للبحث أو الفلاتر.' : 'لسه مفيش طلبات. ابدأ بإنشاء أول طلب.') + '</div>';
-    }
-    $('#pager-info').textContent = list.length ? 'عرض ' + Y.fmtNum((state.page - 1) * state.pageSize + 1) + ' - ' + Y.fmtNum(Math.min(state.page * state.pageSize, list.length)) + ' من ' + Y.fmtNum(list.length) : '';
-    $('#pg-prev').disabled = state.page <= 1;
-    $('#pg-next').disabled = state.page >= pages;
+    if (!list.length) empty.textContent = state.orders.length ? 'مفيش طلبات مطابقة للبحث أو الفلاتر.' : 'لسه مفيش طلبات. ابدأ بإنشاء أول طلب.';
+    $('#pager-info').textContent = list.length ? 'ظاهر ' + Y.fmtNum(Math.min(shown, list.length)) + ' من ' + Y.fmtNum(list.length) : '';
+    $('#pg-next').hidden = shown >= list.length;
     const n = state.selected.size;
     $('#bulkbar').hidden = n === 0;
     $('#bulk-count').textContent = n ? 'تم تحديد ' + Y.fmtNum(n) + ' طلب' : '';
@@ -227,17 +228,16 @@
     $('#' + id).addEventListener(id === 'f-search' ? 'input' : 'change', () => { state.page = 1; renderOrders(); });
   });
   $('#f-clear').addEventListener('click', () => { ['f-search', 'f-status', 'f-pay', 'f-driver', 'f-from', 'f-to'].forEach((id) => { $('#' + id).value = ''; }); state.page = 1; renderOrders(); });
-  $('#pg-prev').addEventListener('click', () => { state.page--; renderOrders(); });
-  $('#pg-next').addEventListener('click', () => { state.page++; renderOrders(); });
+    $('#pg-next').addEventListener('click', () => { state.page++; renderOrders(); });
   $('#select-all').addEventListener('change', (e) => {
-    const list = filtered().slice((state.page - 1) * state.pageSize, state.page * state.pageSize);
+    const list = filtered().slice(0, state.page * state.pageSize);
     list.forEach((o) => { if (e.target.checked) state.selected.add(o.id); else state.selected.delete(o.id); });
     renderOrders();
   });
   $('#orders-body').addEventListener('click', (e) => {
     const cb = e.target.closest('.sel');
     if (cb) { if (cb.checked) state.selected.add(cb.dataset.id); else state.selected.delete(cb.dataset.id); renderOrders(); return; }
-    const tr = e.target.closest('tr[data-id]');
+    const tr = e.target.closest('.entry[data-id]');
     if (tr) openDetail(tr.dataset.id);
   });
   $('#bulk-cancel').addEventListener('click', () => { state.selected.clear(); renderOrders(); });
@@ -301,6 +301,33 @@
   });
   qtyEl.addEventListener('input', (e) => { const i = e.target.closest('input'); if (i) qtyState[i.dataset.t] = Math.max(1, parseInt(i.value, 10) || 1); });
 
+
+  /* ---------- order sheet: one question at a time ---------- */
+  const STEPS_N = 5; let stepNo = 0;
+  function stepMsg(i) {
+    const f = orderForm.elements, v = (n) => f[n].value.trim();
+    if (i === 0) { if (v('customer').length < 3) return 'اكتب اسم العميل (3 حروف على الأقل)'; if (!Y.isPhone(Y.normPhone(v('phone')))) return 'رقم الهاتف لازم يبدأ بـ 01 ويكون 11 رقم'; }
+    if (i === 1) { if (v('address').length < 8) return 'اكتب العنوان بالتفصيل'; if (v('maplink') && !Y.safeUrl(v('maplink'))) return 'رابط الخريطة غير صالح (لازم يبدأ بـ https://)'; }
+    if (i === 2) { if (!Object.keys(qtyState).length) return 'اختار نوع جهاز واحد على الأقل'; if (v('brand').length < 2) return 'اكتب الماركة أو الموديل'; if (v('details').length < 5) return 'اكتب تفاصيل الطلب'; }
+    if (i === 3) { if (v('amount') !== '' && !(Number(v('amount')) >= 0)) return 'المبلغ غير صالح'; }
+    return '';
+  }
+  function showStep(i) {
+    stepNo = i;
+    $$('.step-q', orderForm).forEach((el) => { el.hidden = Number(el.dataset.step) !== i; });
+    $('#segs').innerHTML = Array.from({ length: STEPS_N }, (_, k) => '<i class="' + (k < i ? 'on' : k === i ? 'cur' : '') + '"></i>').join('');
+    $('#step-no').textContent = Y.fmtNum(i + 1) + ' من ' + Y.fmtNum(STEPS_N);
+    $('#step-back').hidden = i === 0;
+    $('#step-next').hidden = i === STEPS_N - 1;
+    $('#order-save').hidden = i !== STEPS_N - 1;
+    $('#order-err').textContent = '';
+    const first = $$('.step-q:not([hidden]) input:not([type=checkbox]):not([type=hidden]), .step-q:not([hidden]) textarea', orderForm)[0];
+    if (first && i !== 2) setTimeout(() => first.focus(), 30);
+  }
+  $('#step-back').addEventListener('click', () => showStep(Math.max(0, stepNo - 1)));
+  $('#step-next').addEventListener('click', () => { const m = stepMsg(stepNo); if (m) { $('#order-err').textContent = m; return; } showStep(Math.min(STEPS_N - 1, stepNo + 1)); });
+  orderForm.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && stepNo < STEPS_N - 1) { e.preventDefault(); $('#step-next').click(); } });
+
   function fillSelect(name, values, current) {
     orderForm.elements[name].innerHTML = values.map((v) => '<option' + (v === current ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
   }
@@ -325,6 +352,7 @@
       itemsOf(o).forEach((i) => { const cb = $$('input', chipsEl).find((x) => x.value === i.type); if (cb) { cb.checked = true; qtyState[i.type] = i.qty || 1; } });
     }
     renderQty();
+    showStep(0);
     orderDlg.showModal();
   }
   orderForm.addEventListener('submit', async (e) => {
@@ -343,7 +371,7 @@
     else if (v('details').length < 5) msg = 'اكتب تفاصيل الطلب';
     else if (v('amount') !== '' && !(Number(v('amount')) >= 0)) msg = 'المبلغ غير صالح';
     err.textContent = msg;
-    if (msg) return;
+    if (msg) { for (let k = 0; k < STEPS_N; k++) { if (stepMsg(k)) { showStep(k); err.textContent = msg; break; } } return; }
     const row = {
       customer: v('customer'), phone, address: v('address'), maplink: v('maplink') || null,
       devicetype: items.map((i) => i.type).join('، '), items, quantity: items.reduce((a, i) => a + i.qty, 0),
@@ -406,15 +434,15 @@
       (o.notes ? kv('ملاحظات داخلية', esc(o.notes)) : '') +
       (o.status === 'تعذر التسليم' && o.failure_reason ? kv('سبب التعذر', '<span style="color:var(--bad);font-weight:700">' + esc(o.failure_reason) + '</span>') : '') +
       '</dl>';
-    html += '<div><h4 style="margin-bottom:10px">سجل الحالة</h4><ul class="timeline">' + (hist.length ? hist.map((h) => '<li><div>' + Y.statusBadge(h.status) + (h.by ? ' <span class="muted small">بواسطة ' + esc(h.by) + '</span>' : '') + '</div><div class="when">' + Y.fmtDateTime(h.at) + (h.note ? ' · ' + esc(h.note) : '') + '</div></li>').join('') : '<li class="muted">لا يوجد سجل</li>') + '</ul></div>';
+    html += '<div><h4 class="cap">سجل الحالة</h4><ul class="timeline">' + (hist.length ? hist.map((h) => '<li><div>' + Y.statusBadge(h.status) + (h.by ? ' <span class="muted small">بواسطة ' + esc(h.by) + '</span>' : '') + '</div><div class="when">' + Y.fmtDateTime(h.at) + (h.note ? ' · ' + esc(h.note) : '') + '</div></li>').join('') : '<li class="muted">لا يوجد سجل</li>') + '</ul></div>';
     html += '<div id="d-proof"></div>';
     if (o.feedback_at || o.driver_rating) {
-      html += '<div><h4 style="margin-bottom:10px">تقييم العميل</h4><dl class="kv">' + kv('السائق', Y.stars(o.driver_rating)) + kv('المنتج', Y.stars(o.product_rating)) + kv('الخدمة', Y.stars(o.service_rating)) + (o.customernotes ? kv('ملاحظات', esc(o.customernotes)) : '') + '</dl></div>';
+      html += '<div><h4 class="cap">تقييم العميل</h4><dl class="kv">' + kv('السائق', Y.stars(o.driver_rating)) + kv('المنتج', Y.stars(o.product_rating)) + kv('الخدمة', Y.stars(o.service_rating)) + (o.customernotes ? kv('ملاحظات', esc(o.customernotes)) : '') + '</dl></div>';
     }
     $('#d-body').innerHTML = html;
 
     const foot = $('#d-foot');
-    foot.innerHTML = '<div class="row wrap" style="margin-inline-end:auto"><select id="d-status-sel" style="width:auto">' + STATUSES.map((s) => '<option' + (s === o.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select><button class="btn sm" id="d-apply">تحديث الحالة</button></div>' +
+    foot.innerHTML = '<div class="row wrap" style="margin-inline-end:auto"><select id="d-status-sel" style="width:auto;min-height:36px;font-size:14px">' + STATUSES.map((s) => '<option' + (s === o.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select><button class="btn sm" id="d-apply">تحديث الحالة</button></div>' +
       '<button class="btn sm secondary" data-a="link" title="نسخ رابط التتبع">' + icon('copy') + 'رابط التتبع</button>' +
       '<a class="btn sm secondary" data-a="wa" target="_blank" rel="noopener" href="' + esc(Y.waLink(o.phone, 'تابع طلبك ' + o.id + ' من هنا: ' + trackLink(o))) + '">' + icon('share') + 'إرسال للعميل</a>' +
       '<button class="btn sm secondary" data-a="print">' + icon('print') + 'طباعة</button>' +
@@ -445,7 +473,7 @@
       const [p, s] = await Promise.all([signedUrl(o.deliveryphoto), signedUrl(o.signature)]);
       const box = $('#d-proof');
       if (box && (p || s)) {
-        box.innerHTML = '<h4 style="margin-bottom:10px">إثبات التسليم</h4><div class="proof">' +
+        box.innerHTML = '<h4 class="cap">إثبات التسليم</h4><div class="proof">' +
           (p ? '<figure><img src="' + esc(p) + '" alt="صورة التسليم" data-big><figcaption class="muted small">صورة التسليم</figcaption></figure>' : '') +
           (s ? '<figure><img src="' + esc(s) + '" alt="توقيع العميل" data-big><figcaption class="muted small">توقيع العميل</figcaption></figure>' : '') + '</div>';
       }
@@ -481,9 +509,9 @@
     if (error) { Y.toast(Y.errMsg(error), 'error'); return; }
     state.staff = data;
     $('#staff-body').innerHTML = data.map((s) =>
-      '<tr><td><b>' + esc(s.full_name) + '</b>' + (s.id === me.id ? ' <span class="badge plain">أنت</span>' : '') + '</td><td class="num">' + esc(Y.displayLogin(s.email)) + '</td><td class="num">' + esc(s.phone || '—') + '</td><td>' + esc(ROLE_LABEL[s.role] || s.role) + '</td>' +
-      '<td>' + (s.active ? '<span class="badge s-done">مفعّل</span>' : '<span class="badge s-failed">متوقف</span>') + '</td><td class="hide-sm"><span class="sub">' + (s.last_sign_in_at ? Y.fmtDateTime(s.last_sign_in_at) : 'لم يدخل بعد') + '</span></td>' +
-      '<td class="actions"><button class="btn sm secondary" data-sa="edit" data-id="' + s.id + '">تعديل</button> <button class="btn sm secondary" data-sa="pw" data-id="' + s.id + '">كلمة مرور جديدة</button></td></tr>').join('');
+      '<div class="p"><span class="ini">' + esc((s.full_name || '?').trim().charAt(0)) + '</span><span class="nm">' + esc(s.full_name) + (s.id === me.id ? ' <span class="badge plain">أنت</span>' : '') + '</span><span class="lg">' + esc(Y.displayLogin(s.email)) + (s.phone ? ' · ' + esc(s.phone) : '') + '</span>' +
+      '<span>' + esc(ROLE_LABEL[s.role] || s.role) + ' ' + (s.active ? '<span class="badge s-done">مفعّل</span>' : '<span class="badge s-failed">متوقف</span>') + '</span><span class="muted small">' + (s.last_sign_in_at ? 'آخر دخول ' + Y.fmtDateTime(s.last_sign_in_at) : 'لم يدخل بعد') + '</span>' +
+      '<span class="acts"><button class="link" data-sa="edit" data-id="' + s.id + '">تعديل</button><button class="link" data-sa="pw" data-id="' + s.id + '">كلمة مرور جديدة</button></span></div>').join('');
   }
   const staffDlg = $('#staff-dlg'), staffForm = $('#staff-form');
   let staffEditing = null;
@@ -559,7 +587,7 @@
 
   /* ---------- boot ---------- */
   fillFilters();
-  go(location.hash.slice(1) || 'orders');
+  go(location.hash.slice(1) || 'board');
   await refresh(true);
   setInterval(() => {
     if (document.hidden || document.querySelector('dialog[open]')) return;

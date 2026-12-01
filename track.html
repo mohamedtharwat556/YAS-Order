@@ -2,69 +2,52 @@
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>تتبع طلبك | YAS Order</title>
+  <meta name="theme-color" content="#1c3fd8">
   <meta name="description" content="تابع حالة طلبك وموقع السائق لحظة بلحظة.">
-  <meta name="theme-color" content="#0a1a4a">
-  <link rel="icon" type="image/png" href="img/icon.png">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="icon" type="image/png" href="img/icon.png">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <main class="track-wrap">
-    <div class="track-head"><img src="img/logo.png" alt="YAS Order"><button class="icon-btn" id="theme-btn"></button></div>
-    <section class="hero-card">
-      <h1>طلبك وصل فين؟</h1>
-      <p>اكتب رقم الطلب ورقم الهاتف المسجل عشان تتابع حالة التوصيل.</p>
-    </section>
-
-    <form class="card card-pad stack" id="track-form" novalidate>
-      <div class="grid c2">
+  <main class="trk">
+    <div class="trk-top"><a class="plate" href="index.html"><img src="img/logo.png" alt="YAS Order"></a><button class="icon-btn" id="theme-btn"></button></div>
+    <section class="ask">
+      <h1>طلبك<br>وصل فين؟</h1>
+      <p>اكتب رقم الطلب ورقم الهاتف المسجل.</p>
+      <form id="track-form" novalidate>
         <label class="field"><span>رقم الطلب</span><input id="t-id" type="text" class="ltr" placeholder="YAS-1" autocapitalize="characters" autocomplete="off" required></label>
         <label class="field"><span>رقم الهاتف</span><input id="t-phone" type="tel" class="ltr" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel" required></label>
-      </div>
-      <div class="err-text" id="t-err"></div>
-      <button class="btn block" id="t-btn" type="submit">تتبع الطلب</button>
-    </form>
+        <button class="btn" id="t-btn" type="submit">تتبع</button>
+        <div class="err-text" id="t-err"></div>
+      </form>
+    </section>
 
-    <section id="result" class="stack" hidden>
-      <div class="card card-pad stack">
-        <div class="row" style="justify-content:space-between;flex-wrap:wrap">
-          <div><div class="muted small">طلب رقم</div><div style="font-size:22px;font-weight:800" class="num" id="r-id"></div></div>
-          <span id="r-status"></span>
+    <section id="result" class="out" hidden>
+      <div class="state" id="r-state"><span class="id">طلب رقم <span class="num" id="r-id"></span></span><h2 id="r-word"></h2><span id="r-status" hidden></span><div id="r-alert"></div></div>
+      <div class="body">
+        <div><h4 class="cap">مسار الطلب</h4><ol class="route" id="r-steps"></ol></div>
+        <div class="info">
+          <div><h4 class="cap">بيانات الطلب</h4><dl class="kv" id="r-info"></dl></div>
+          <div id="map-card" hidden><h4 class="cap">موقع السائق الآن</h4><p class="muted small" id="map-sub"></p><div id="map" class="map"></div></div>
         </div>
-        <div id="r-alert"></div>
-        <div class="stepper" id="r-steps"></div>
-        <dl class="kv" id="r-info"></dl>
-      </div>
-
-      <div class="card card-pad" id="map-card" hidden>
-        <h3 style="margin-bottom:4px">موقع السائق الآن</h3>
-        <p class="muted small" id="map-sub" style="margin-bottom:10px"></p>
-        <div id="map" class="map"></div>
-      </div>
-
-      <div class="card card-pad">
-        <h3 style="margin-bottom:12px">سجل الطلب</h3>
-        <ul class="timeline" id="r-timeline"></ul>
-      </div>
-
-      <div class="card card-pad stack" id="feedback" hidden>
-        <h3>قيّم تجربتك</h3>
-        <div id="fb-done" class="alert ok" hidden>شكرًا على تقييمك!</div>
-        <form id="fb-form" class="stack" novalidate>
-          <div class="rate-row"><span>السائق</span><span class="star-input" data-name="driver"></span></div>
-          <div class="rate-row"><span>المنتج</span><span class="star-input" data-name="product"></span></div>
-          <div class="rate-row"><span>الخدمة</span><span class="star-input" data-name="service"></span></div>
-          <label class="field"><span>ملاحظاتك <small class="hint">(اختياري)</small></span><textarea id="fb-notes" maxlength="1000" rows="3"></textarea></label>
-          <div class="err-text" id="fb-err"></div>
-          <button class="btn" type="submit" id="fb-btn">إرسال التقييم</button>
-        </form>
+        <div class="block"><h4 class="cap">سجل الطلب</h4><ul class="timeline" id="r-timeline"></ul></div>
+        <div class="block stack" id="feedback" hidden>
+          <h4 class="cap">قيّم تجربتك</h4>
+          <div id="fb-done" class="alert ok" hidden>شكرًا على تقييمك!</div>
+          <form id="fb-form" class="stack" novalidate>
+            <div class="rate-row"><span>السائق</span><span class="star-input" data-name="driver"></span></div>
+            <div class="rate-row"><span>المنتج</span><span class="star-input" data-name="product"></span></div>
+            <div class="rate-row"><span>الخدمة</span><span class="star-input" data-name="service"></span></div>
+            <label class="field"><span>ملاحظاتك (اختياري)</span><textarea id="fb-notes" maxlength="1000" rows="2"></textarea></label>
+            <div class="err-text" id="fb-err"></div>
+            <button class="btn" type="submit" id="fb-btn">إرسال التقييم</button>
+          </form>
+        </div>
       </div>
     </section>
-    <p class="muted small" style="text-align:center">YAS Company</p>
   </main>
-
   <script src="vendor/supabase.js"></script>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="js/common.js"></script>

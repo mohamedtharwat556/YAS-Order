@@ -4,38 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>واجهة السائق | YAS Order</title>
-  <meta name="theme-color" content="#0a1a4a">
-  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1c3fd8">
   <link rel="icon" type="image/png" href="img/icon.png">
   <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
-  <div id="app" hidden>
-    <header class="driver-top"><div class="in">
-      <img class="logo" src="img/logo.png" alt="YAS Order">
-      <div class="grow"><div style="font-weight:800;line-height:1.2" id="d-name"></div><div class="muted small">سائق</div></div>
+<body class="run-body">
+  <div class="run" id="app" hidden>
+    <header class="run-top">
+      <span class="plate"><img src="img/logo.png" alt="YAS Order"></span>
+      <div class="nm"><span id="d-name"></span><small id="d-sum"></small></div>
       <button class="icon-btn" id="refresh-btn" aria-label="تحديث"></button>
-      <button class="icon-btn" id="theme-btn"></button>
+      <button class="icon-btn" id="theme-btn" hidden></button>
       <button class="icon-btn" id="logout-btn" aria-label="تسجيل الخروج"></button>
-    </div></header>
-
-    <main class="driver-main">
-      <div class="loc-banner" id="loc-banner">
-        <span class="dot" id="loc-dot"></span>
-        <div class="grow"><b id="loc-title">مشاركة الموقع متوقفة</b><div class="muted small" id="loc-sub">فعّلها عشان العميل يشوف مكانك أثناء التوصيل</div></div>
-        <button class="btn sm" id="loc-btn">تفعيل</button>
-      </div>
-
-      <div class="driver-stats">
-        <div class="card stat"><div class="label">إجمالي</div><div class="value" id="s-total">0</div></div>
-        <div class="card stat warn"><div class="label">قيد التنفيذ</div><div class="value" id="s-active">0</div></div>
-        <div class="card stat ok"><div class="label">تم التوصيل</div><div class="value" id="s-done">0</div></div>
-      </div>
-
-      <div class="row" style="margin-bottom:12px"><div class="tabs" id="tabs"><button class="tab active" data-t="active">الطلبات الحالية</button><button class="tab" data-t="done">المنتهية</button></div></div>
-      <div id="list"></div>
-      <div class="empty card" id="empty" hidden></div>
-    </main>
+    </header>
+    <div class="loc" id="loc-banner"><span class="dot" id="loc-dot"></span><div class="t"><span id="loc-title">مشاركة الموقع متوقفة</span><small id="loc-sub">فعّلها عشان العميل يشوف مكانك أثناء التوصيل</small></div><button id="loc-btn">تفعيل</button></div>
+    <div class="dots" id="dots"></div>
+    <main class="pager" id="list"></main>
+    <div class="run-empty" id="empty" hidden></div>
+    <nav class="run-foot" id="tabs"><button class="on" data-t="active">طلبات النهاردة</button><button data-t="done">اللي خلصت</button></nav>
   </div>
 
   <dialog id="deliver-dlg" class="narrow">
@@ -43,12 +29,12 @@
       <div class="dlg-head"><h3 id="dv-title">تأكيد التسليم</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
       <div class="dlg-body stack">
         <div>
-          <div style="font-weight:700;margin-bottom:6px">صورة التسليم</div>
-          <label class="btn secondary block" id="photo-btn"><span id="photo-icon"></span> التقاط أو اختيار صورة<input type="file" accept="image/*" capture="environment" id="photo-input" hidden></label>
+          <h4 class="cap">صورة التسليم</h4>
+          <label class="btn secondary block" id="photo-btn"><span id="photo-icon" style="display:inline-grid;width:18px"></span> التقاط أو اختيار صورة<input type="file" accept="image/*" capture="environment" id="photo-input" hidden></label>
           <img class="photo-preview" id="photo-preview" alt="" hidden>
         </div>
         <div>
-          <div class="row" style="justify-content:space-between;margin-bottom:6px"><b>توقيع العميل</b><button type="button" class="btn ghost sm" id="sig-clear">مسح</button></div>
+          <div class="row" style="justify-content:space-between"><h4 class="cap" style="flex:1">توقيع العميل</h4><button type="button" class="link" id="sig-clear">مسح</button></div>
           <canvas class="sig-pad" id="sig-pad" aria-label="مساحة التوقيع"></canvas>
         </div>
         <p class="hint">لازم صورة أو توقيع على الأقل.</p>

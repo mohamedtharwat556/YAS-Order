@@ -30,7 +30,7 @@
     query = { id, phone };
     const btn = $('#t-btn'); btn.disabled = true; btn.textContent = 'جاري البحث...';
     const ok = await fetchOrder(true);
-    btn.disabled = false; btn.textContent = 'تتبع الطلب';
+    btn.disabled = false; btn.textContent = 'تتبع';
     if (ok) { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) fetchOrder(false); }, 20000); }
   });
 
@@ -57,17 +57,22 @@
     const idx = STEPS.findIndex((s) => s[0] === o.status);
     const seen = (o.history || []).map((h) => STEPS.findIndex((s) => s[0] === h.status)).filter((n) => n >= 0);
     const last = failed ? (seen.length ? Math.max.apply(null, seen) : 0) : idx;
+    const stamp = (name) => { const h = (o.history || []).filter((x) => x.status === name).pop(); return h ? '<small>' + Y.fmtDateTime(h.at) + '</small>' : ''; };
     $('#r-steps').innerHTML = STEPS.map((s, i) => {
       let c = '';
       if (failed) c = i <= last ? 'done' : (i === last + 1 ? 'fail' : '');
-      else c = i < idx ? 'done' : (i === idx ? 'done current' : '');
-      return '<div class="step ' + c + '"><div class="bubble">' + icon(c === 'fail' ? 'alert' : s[1]) + '</div>' + esc(s[0]) + '</div>';
+      else c = i < idx ? 'done' : (i === idx ? 'cur' : '');
+      if (o.status === 'تم التوصيل' && i === idx) c = 'done';
+      return '<li class="' + c + '">' + esc(failed && i === last + 1 ? 'تعذر التسليم' : s[0]) + stamp(s[0]) + '</li>';
     }).join('');
+    const st = $('#r-state'); st.className = 'state' + (failed ? ' fail' : o.status === 'تم التوصيل' ? ' done' : '');
+    $('#r-word').textContent = o.status;
     const alertEl = $('#r-alert');
-    if (failed) alertEl.innerHTML = '<div class="alert bad">تعذر تسليم الطلب' + (o.failure_reason ? ': ' + esc(o.failure_reason) : '') + '. هنتواصل معاك لترتيب موعد جديد.</div>';
-    else if (o.status === 'تم التوصيل') alertEl.innerHTML = '<div class="alert ok">تم تسليم طلبك. شكرًا لاختيارك YAS!</div>';
-    else if (o.status === 'خرج للتوصيل') alertEl.innerHTML = '<div class="alert info">طلبك مع السائق في الطريق إليك.</div>';
+    if (failed) alertEl.innerHTML = '<p style="margin:6px 0 0;font-weight:600">تعذر تسليم الطلب' + (o.failure_reason ? ': ' + esc(o.failure_reason) : '') + '. هنتواصل معاك لترتيب موعد جديد.</p>';
+    else if (o.status === 'تم التوصيل') alertEl.innerHTML = '<p style="margin:6px 0 0;font-weight:600">تم تسليم طلبك. شكرًا لاختيارك YAS!</p>';
+    else if (o.status === 'خرج للتوصيل') alertEl.innerHTML = '<p style="margin:6px 0 0;font-weight:600">طلبك مع السائق في الطريق إليك.</p>';
     else alertEl.innerHTML = '';
+    if (!window.__scr) { window.__scr = 1; st.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
     const kv = (k, v) => '<dt>' + k + '</dt><dd>' + v + '</dd>';
     $('#r-info').innerHTML =

@@ -2,48 +2,33 @@
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>YAS Order | إدارة الطلبات والتوصيل</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>YAS Order | من المخزن لحد باب العميل</title>
+  <meta name="theme-color" content="#1c3fd8">
   <meta name="description" content="نظام YAS لإدارة الطلبات والتوصيل وتتبع الشحنات.">
-  <meta name="theme-color" content="#0a1a4a">
   <link rel="icon" type="image/png" href="img/icon.png">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <main class="auth-page">
-    <section class="auth-hero">
-      <div class="logo-card"><img src="img/logo.png" alt="YAS Order"></div>
-      <h1>من المخزن لحد باب العميل. كل طلب متسجّل ومتتبّع.</h1>
-      <p>من تسجيل الطلب لحد التسليم: متابعة لحظية للمبيعات والسائقين، وتتبع مباشر للعميل.</p>
-      <ul class="feature-list">
-        <li data-icon="chart">لوحة مبيعات وإحصائيات واضحة</li>
-        <li data-icon="truck">واجهة سائق بسيطة مع إثبات التسليم</li>
-        <li data-icon="pin">تتبع الطلب للعميل برقم الطلب والهاتف</li>
-        <li data-icon="shield">حسابات بصلاحيات محددة لكل موظف</li>
-      </ul>
-    </section>
-    <section class="auth-panel">
-      <div class="auth-box">
-        <div>
-          <h2>أهلًا بيك</h2>
-          <p class="muted">اختار الخدمة اللي محتاجها</p>
-        </div>
-        <div class="landing-cards">
-          <a class="landing-card" href="login.html">
-            <span class="ico" data-icon="users"></span>
-            <span><b>دخول الموظفين</b><span>المبيعات والسائقين وإدارة النظام</span></span>
-          </a>
-          <a class="landing-card" href="track.html">
-            <span class="ico" data-icon="pin"></span>
-            <span><b>تتبع طلبك</b><span>اعرف طلبك وصل فين برقم الطلب</span></span>
-          </a>
-        </div>
-        <p class="muted small">YAS Company</p>
-      </div>
-    </section>
+  <main class="gate">
+    <div class="plate"><img src="img/logo.png" alt="YAS Order"></div>
+    <a class="door staff" href="login.html">
+      <svg class="route" viewBox="0 0 400 200" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="3 12" stroke-linecap="square" aria-hidden="true"><path d="M10 180 C90 190 120 90 200 110 S330 40 390 20"/><path d="M380 8l14 12-16 6" stroke-dasharray="0"/></svg>
+      <span class="no">01 / فريق العمل</span>
+      <h2>ادخل<br>غرفة التشغيل</h2>
+      <p>المبيعات والسائقين وإدارة النظام. كل واحد بيشوف شغله بس.</p>
+      <span class="go">&larr;</span>
+    </a>
+    <a class="door track" href="track.html">
+      <svg class="route" viewBox="0 0 400 200" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="3 12" stroke-linecap="square" aria-hidden="true"><path d="M10 180 C90 190 120 90 200 110 S330 40 390 20"/><path d="M380 8l14 12-16 6" stroke-dasharray="0"/></svg>
+      <span class="no">02 / العملاء</span>
+      <h2>طلبي<br>وصل فين؟</h2>
+      <p>رقم الطلب ورقم تليفونك. وهتشوفه ماشي على الطريق.</p>
+      <span class="go">&larr;</span>
+    </a>
+    <div class="gate-foot">YAS COMPANY</div>
   </main>
   <script src="vendor/supabase.js"></script>
   <script src="js/common.js"></script>
-  <script src="js/home.js"></script>
 </body>
 </html>

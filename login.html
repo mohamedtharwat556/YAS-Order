@@ -2,34 +2,26 @@
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>تسجيل الدخول | YAS Order</title>
-  <meta name="theme-color" content="#0a1a4a">
+  <meta name="theme-color" content="#1c3fd8">
   <link rel="icon" type="image/png" href="img/icon.png">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <main class="auth-page">
-    <section class="auth-hero">
-      <div class="logo-card"><img src="img/logo.png" alt="YAS Order"></div>
-      <h1>غرفة تشغيل الطلبات والتوصيل</h1>
-      <p>سجّل دخولك بحسابك الخاص. كل موظف بيشوف بس اللي يخصه.</p>
-      <ul class="feature-list">
-        <li data-icon="shield">دخول آمن بحساب شخصي</li>
-        <li data-icon="truck">السائق يشوف طلباته فقط</li>
-        <li data-icon="chart">المبيعات والإدارة يتابعوا كل حاجة لحظة بلحظة</li>
-      </ul>
+  <main class="pass">
+    <section class="side">
+      <svg class="route" viewBox="0 0 400 200" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="3 12" stroke-linecap="square" aria-hidden="true"><path d="M10 180 C90 190 120 90 200 110 S330 40 390 20"/><path d="M380 8l14 12-16 6" stroke-dasharray="0"/></svg>
+      <div class="plate"><img src="img/logo.png" alt="YAS Order"></div>
+      <div>
+        <h1>غرفة تشغيل الطلبات والتوصيل</h1>
+        <ul><li>حساب شخصي لكل موظف</li><li>السائق بيشوف طلباته بس</li><li>المبيعات والإدارة بيتابعوا كل حاجة لحظة بلحظة</li></ul>
+      </div>
     </section>
-    <section class="auth-panel">
-      <form class="auth-box" id="login-form" novalidate autocomplete="on">
-        <div class="top-links">
-          <a href="index.html" class="small row" style="gap:6px"><span data-icon="home" style="display:inline-grid;width:16px"></span>الرئيسية</a>
-          <button type="button" class="icon-btn" id="theme-btn"></button>
-        </div>
-        <div>
-          <h2>تسجيل الدخول</h2>
-          <p class="muted">للموظفين فقط</p>
-        </div>
+    <section class="form-side">
+      <form id="login-form" novalidate autocomplete="on">
+        <div class="top"><a href="index.html" class="small">&rarr; الرئيسية</a><button type="button" class="icon-btn" id="theme-btn"></button></div>
+        <h2>ادخل.</h2>
         <div class="alert bad" id="login-alert" hidden></div>
         <label class="field"><span>اسم المستخدم أو البريد الإلكتروني</span>
           <input id="email" name="username" type="text" class="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" required>
