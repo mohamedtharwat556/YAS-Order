@@ -130,14 +130,14 @@
       card('warn', 'file', 'غير مدفوع بالكامل', Y.fmtNum(unpaid), 'طلبات في الفترة') +
       card('', 'chart', 'إجمالي المبالغ', Y.fmtMoney(sum), 'المبالغ المسجلة فقط');
 
-    Chart.defaults.font.family = "'Cairo', Tahoma, sans-serif";
+    Chart.defaults.font.family = "'IBM Plex Sans Arabic', Tahoma, sans-serif";
     Chart.defaults.color = cssVar('--muted');
     Object.values(state.charts).forEach((c) => c.destroy());
-    const colors = [cssVar('--brand'), '#e0a21a', '#7b4fe0', cssVar('--ok'), cssVar('--bad')];
+    const colors = [cssVar('--brand'), '#f5a800', '#0c7a86', cssVar('--ok'), cssVar('--bad')];
     state.charts.status = new Chart($('#chart-status'), {
       type: 'doughnut',
-      data: { labels: STATUSES, datasets: [{ data: list.length ? STATUSES.map(count) : [1], backgroundColor: list.length ? colors : [cssVar('--line')], borderWidth: 0 }] },
-      options: { maintainAspectRatio: false, cutout: '62%', plugins: { tooltip: { enabled: list.length > 0 }, legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14 } } } },
+      data: { labels: STATUSES, datasets: [{ data: list.length ? STATUSES.map(count) : [1], backgroundColor: list.length ? colors : [cssVar('--line')], borderWidth: 2, borderColor: cssVar('--surface') }] },
+      options: { maintainAspectRatio: false, cutout: '58%', plugins: { tooltip: { enabled: list.length > 0 }, legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'rect', padding: 14 } } } },
     });
     const days = [];
     for (let i = 13; i >= 0; i--) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); days.push(d); }
@@ -145,7 +145,7 @@
     const perDay = {}; state.orders.forEach((o) => { const k = dayKey(odate(o)); perDay[k] = (perDay[k] || 0) + 1; });
     state.charts.days = new Chart($('#chart-days'), {
       type: 'bar',
-      data: { labels: days.map((d) => d.getDate() + '/' + (d.getMonth() + 1)), datasets: [{ label: 'الطلبات', data: days.map((d) => perDay[dayKey(d)] || 0), backgroundColor: cssVar('--brand'), borderRadius: 6, maxBarThickness: 28 }] },
+      data: { labels: days.map((d) => d.getDate() + '/' + (d.getMonth() + 1)), datasets: [{ label: 'الطلبات', data: days.map((d) => perDay[dayKey(d)] || 0), backgroundColor: cssVar('--brand'), borderRadius: 0, maxBarThickness: 22 }] },
       options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: cssVar('--line') } }, x: { grid: { display: false } } } },
     });
 
