@@ -101,7 +101,7 @@
 
   /* ---------- board: one lane per driver ---------- */
   const STAGE_CLS = { 'تم طلبه': 's-new', 'تم الشحن': 's-shipped', 'خرج للتوصيل': 's-out', 'تم التوصيل': 's-done', 'تعذر التسليم': 's-failed' };
-  const STAGE_COL = { 'تم طلبه': 'var(--blue)', 'تم الشحن': 'var(--amber)', 'خرج للتوصيل': 'var(--teal)', 'تم التوصيل': 'var(--ok)', 'تعذر التسليم': 'var(--bad)' };
+  const STAGE_COL = { 'تم طلبه': 'var(--s-new)', 'تم الشحن': 'var(--s-ship)', 'خرج للتوصيل': 'var(--s-out)', 'تم التوصيل': 'var(--s-done)', 'تعذر التسليم': 'var(--s-fail)' };
   let showOld = false;
   $('#show-old').addEventListener('click', () => { showOld = !showOld; $('#show-old').setAttribute('aria-pressed', showOld); $('#show-old').textContent = showOld ? 'إخفاء اللي اتسلّم' : 'إظهار اللي اتسلّم'; renderBoard(); });
   function renderBoard() {
@@ -487,7 +487,7 @@
   function printOrder(o) {
     const dn = driverName(o);
     $('#print-area').innerHTML =
-      '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px"><img src="img/logo.png" alt="YAS" style="height:70px"><div style="text-align:left"><h2>بوليصة تسليم</h2><div>رقم الطلب: <b>' + esc(o.id) + '</b></div><div>' + Y.fmtDateTime(o.receivedat || o.created_at) + '</div></div></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px"><img src="img/logo.svg" alt="YAS" style="height:70px"><div style="text-align:left"><h2>بوليصة تسليم</h2><div>رقم الطلب: <b>' + esc(o.id) + '</b></div><div>' + Y.fmtDateTime(o.receivedat || o.created_at) + '</div></div></div>' +
       '<table><tbody>' +
       '<tr><th style="width:150px">العميل</th><td>' + esc(o.customer) + '</td></tr>' +
       '<tr><th>الهاتف</th><td>' + esc(o.phone) + '</td></tr>' +
