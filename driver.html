@@ -1,105 +1,79 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>YAS | واجهة السائق</title><link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    // Check authentication
-    try {
-      const auth = localStorage.getItem('yas_auth');
-      if (!auth) {
-        window.location.href = 'login-driver.html';
-      } else {
-        const authData = JSON.parse(auth);
-        if (authData.role !== 'driver') {
-          window.location.href = 'login-driver.html';
-        }
-      }
-    } catch (e) {
-      console.error('Auth check error:', e);
-      window.location.href = 'login-driver.html';
-    }
-  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>واجهة السائق | YAS Order</title>
+  <meta name="theme-color" content="#0b1b5e">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="img/icon.png">
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="#"><img src="logo-full.jpg" alt="YAS Order" style="height: 60px; width: 100%; object-fit: contain;"></a>
-    <div class="nav-label">قسم التوصيل</div>
-    <div class="sidebar-bottom"><button class="btn secondary full-width" onclick="logout()">تسجيل الخروج</button></div>
-  </aside>
-  <main class="main">
-    <header class="topbar"><div><div class="eyebrow">YAS / DRIVER</div><h1 id="page-title">الطلبات المسندة إليك</h1><p id="driver-name-display" style="margin: 0; color: var(--muted); font-size: 14px;"></p></div><div class="top-actions"><button class="icon-btn" id="dark-mode-toggle" title="الوضع الليلي">🌙</button><span class="today" id="today"></span></div></header>
-    <section class="view active">
-      <div class="driver-stats">
-        <article class="stat-card small"><strong id="driver-total">0</strong><small>إجمالي الطلبات</small></article>
-        <article class="stat-card small"><strong id="driver-pending">0</strong><small>قيد التوصيل</small></article>
-        <article class="stat-card small"><strong id="driver-completed">0</strong><small>تم التوصيل</small></article>
+<body>
+  <div id="app" hidden>
+    <header class="driver-top"><div class="in">
+      <img class="logo" src="img/logo.png" alt="YAS Order">
+      <div class="grow"><div style="font-weight:800;line-height:1.2" id="d-name"></div><div class="muted small">سائق</div></div>
+      <button class="icon-btn" id="refresh-btn" aria-label="تحديث"></button>
+      <button class="icon-btn" id="theme-btn"></button>
+      <button class="icon-btn" id="logout-btn" aria-label="تسجيل الخروج"></button>
+    </div></header>
+
+    <main class="driver-main">
+      <div class="loc-banner" id="loc-banner">
+        <span class="dot" id="loc-dot"></span>
+        <div class="grow"><b id="loc-title">مشاركة الموقع متوقفة</b><div class="muted small" id="loc-sub">فعّلها عشان العميل يشوف مكانك أثناء التوصيل</div></div>
+        <button class="btn sm" id="loc-btn">تفعيل</button>
       </div>
-      <div class="welcome-row"><div><div class="eyebrow">DRIVER WORKSPACE</div><h2>الطلبات المسندة إليك</h2><p>حدّث الحالة أو شارك آخر موقع يدويًا.</p></div><div class="driver-pill"><span class="live-dot"></span> وضع السائق</div></div>
-      <div style="margin-bottom: 15px;"><button class="btn secondary" id="toggle-archived-orders">عرض الأرشيف</button></div>
-      <div class="driver-layout"><div class="driver-orders" id="driver-orders"></div><aside class="panel driver-side"><div class="section-title"><span class="stat-icon blue">⌖</span><div><h3>مشاركة موقعي</h3><p>تتبع GPS تلقائي أو يدوي.</p></div></div><div id="map" style="height: 200px; border-radius: 8px; margin-bottom: 15px;"></div><div style="display:flex;gap:10px;margin-bottom:10px;"><button class="btn secondary" id="map-standard" style="flex:1;">خريطة عادية</button><button class="btn secondary" id="map-satellite" style="flex:1;">خريطة قمر صناعي</button></div><div class="location-controls"><label class="switch"><input type="checkbox" id="auto-location"> <span>تتبع تلقائي</span></label></div><button class="btn primary full-width" id="update-location">تحديث موقعي الحالي</button><p class="muted" id="location-result">لم يتم تحديث الموقع بعد.</p><div class="privacy-tip">التتبع التلقائي يحدث كل دقيقة تلقائياً.</div></aside></div>
-      <section class="panel" style="margin-top: 20px;"><div class="section-title"><h3>إضافة صور للتسليم</h3><p>اختر طلباً ثم ارفع صورة كدليل على التسليم.</p></div><select id="photo-order-select" style="margin-bottom: 10px;"><option value="">اختر طلباً</option></select><input type="file" id="delivery-photo" accept="image/*" style="margin-bottom: 10px;"><button class="btn primary full-width" id="upload-photo" onclick="handlePhotoUpload()">رفع الصورة</button><p class="muted" id="upload-result"></p></section>
-      <section class="panel" style="margin-top: 20px;"><div class="section-title"><h3>توقيع العميل</h3><p>اطلب العميل التوقيع على التسليم.</p></div><select id="signature-order-select" style="margin-bottom: 10px;"><option value="">اختر طلباً</option></select><canvas id="signature-canvas" style="border:1px solid #e5ebf3;border-radius:8px;background:white;margin-bottom:10px;" width="100%" height="150"></canvas><div style="display:flex;gap:10px;"><button class="btn secondary" id="clear-signature">مسح التوقيع</button><button class="btn primary" id="save-signature">حفظ التوقيع</button></div><p class="muted" id="signature-result"></p></section>
-    </section>
-  </main>
-  <div class="toast" id="toast" role="status"></div>
-  <script>
-    function logout() {
-      localStorage.removeItem('yas_auth');
-      window.location.href = 'login-driver.html';
-    }
 
-    function handlePhotoUpload() {
-      const fileInput = document.getElementById('delivery-photo');
-      const orderSelect = document.getElementById('photo-order-select');
-      const file = fileInput.files[0];
-      const orderId = orderSelect.value;
+      <div class="driver-stats">
+        <div class="card stat"><div class="label">إجمالي</div><div class="value" id="s-total">0</div></div>
+        <div class="card stat warn"><div class="label">قيد التنفيذ</div><div class="value" id="s-active">0</div></div>
+        <div class="card stat ok"><div class="label">تم التوصيل</div><div class="value" id="s-done">0</div></div>
+      </div>
 
-      console.log('Photo upload - File:', file, 'Order ID:', orderId);
+      <div class="row" style="margin-bottom:12px"><div class="tabs" id="tabs"><button class="tab active" data-t="active">الطلبات الحالية</button><button class="tab" data-t="done">المنتهية</button></div></div>
+      <div id="list"></div>
+      <div class="empty card" id="empty" hidden></div>
+    </main>
+  </div>
 
-      if (!file) {
-        alert('اختر صورة أولاً');
-        return;
-      }
-      if (!orderId) {
-        alert('اختر طلباً أولاً');
-        return;
-      }
+  <dialog id="deliver-dlg" class="narrow">
+    <form class="dlg" id="deliver-form" novalidate>
+      <div class="dlg-head"><h3 id="dv-title">تأكيد التسليم</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
+      <div class="dlg-body stack">
+        <div>
+          <div style="font-weight:700;margin-bottom:6px">صورة التسليم</div>
+          <label class="btn secondary block" id="photo-btn"><span id="photo-icon"></span> التقاط أو اختيار صورة<input type="file" accept="image/*" capture="environment" id="photo-input" hidden></label>
+          <img class="photo-preview" id="photo-preview" alt="" hidden>
+        </div>
+        <div>
+          <div class="row" style="justify-content:space-between;margin-bottom:6px"><b>توقيع العميل</b><button type="button" class="btn ghost sm" id="sig-clear">مسح</button></div>
+          <canvas class="sig-pad" id="sig-pad" aria-label="مساحة التوقيع"></canvas>
+        </div>
+        <p class="hint">لازم صورة أو توقيع على الأقل.</p>
+        <div class="err-text" id="dv-err"></div>
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn secondary" data-close>إلغاء</button><button class="btn ok" type="submit" id="dv-save">تأكيد التسليم</button></div>
+    </form>
+  </dialog>
 
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64 = reader.result;
-        console.log('Base64 length:', base64.length);
-        
-        const { error } = await supabaseClient.from('orders').update({ deliveryphoto: base64 }).eq('id', orderId);
-        if (error) {
-          console.error('Error uploading photo:', error);
-          console.error('Error details:', JSON.stringify(error, null, 2));
-          alert('حدث خطأ أثناء رفع الصورة: ' + error.message);
-          return;
-        }
-        // Reload the page to show the updated order
-        window.location.reload();
-      };
-      reader.readAsDataURL(file);
-    }
+  <dialog id="fail-dlg" class="narrow">
+    <form class="dlg" id="fail-form" novalidate>
+      <div class="dlg-head"><h3>تعذر التسليم</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
+      <div class="dlg-body stack">
+        <label class="field"><span>السبب <em>*</em></span>
+          <select id="fail-reason"><option value="">اختار السبب</option><option>العميل لا يرد</option><option>العميل رفض الاستلام</option><option>العنوان غير صحيح</option><option>العميل طلب التأجيل</option><option>مشكلة في الدفع</option><option>سبب آخر</option></select>
+        </label>
+        <label class="field"><span>تفاصيل إضافية</span><textarea id="fail-note" maxlength="250" rows="2"></textarea></label>
+        <div class="err-text" id="fail-err"></div>
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn secondary" data-close>إلغاء</button><button class="btn danger" type="submit" id="fail-save">تسجيل التعذر</button></div>
+    </form>
+  </dialog>
 
-    // Dark mode toggle
-    const darkModeToggle = document.getElementById('dark-mode-toggle');
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'dark') {
-      document.body.classList.add('dark-mode');
-    }
-    darkModeToggle.addEventListener('click', () => {
-      document.body.classList.toggle('dark-mode');
-      const isDark = document.body.classList.contains('dark-mode');
-      localStorage.setItem('theme', isDark ? 'dark' : 'light');
-    });
-  </script>
-  <script src="supabase-config.js"></script>
-  <script src="app-driver.js"></script>
-</body></html>
+  <script src="vendor/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/driver.js"></script>
+</body>
+</html>

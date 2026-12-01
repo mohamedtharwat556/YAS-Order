@@ -1,245 +1,49 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>YAS | إدارة الطلبات والتوصيل</title><link rel="stylesheet" href="style.css">
-  <meta name="theme-color" content="#2563eb">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script>
-    // Check authentication
-    try {
-      const auth = localStorage.getItem('yas_auth');
-      if (!auth) {
-        window.location.href = 'login.html';
-      } else {
-        const authData = JSON.parse(auth);
-        if (authData.role !== 'sales') {
-          window.location.href = 'login.html';
-        }
-      }
-    } catch (e) {
-      console.error('Auth check error:', e);
-      window.location.href = 'login.html';
-    }
-  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YAS Order | إدارة الطلبات والتوصيل</title>
+  <meta name="description" content="نظام YAS لإدارة الطلبات والتوصيل وتتبع الشحنات.">
+  <meta name="theme-color" content="#0b1b5e">
+  <link rel="icon" type="image/png" href="img/icon.png">
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="#"><img src="logo-full.jpg" alt="YAS Order" style="height: 60px; width: 100%; object-fit: contain;"></a>
-    <div class="nav-label">قسم المبيعات</div>
-    <button class="nav-item" data-view="dashboard"><i data-lucide="bar-chart-2"></i> لوحة الإحصائيات</button>
-    <button class="nav-item active" data-view="sales"><i data-lucide="layout-grid"></i> لوحة الطلبات</button>
-    <button class="nav-item" data-view="new_order"><i data-lucide="plus-circle"></i> إنشاء طلب جديد</button>
-    <div class="sidebar-bottom"><button class="btn secondary full-width" onclick="logout(); return false;"><i data-lucide="log-out"></i> تسجيل الخروج</button></div>
-  </aside>
-  <div class="sidebar-overlay" id="sidebar-overlay"></div>
-  <main class="main">
-    <header class="topbar"><div><div class="eyebrow">YAS / OPERATIONS</div><h1 id="page-title">لوحة الطلبات</h1></div><div class="top-actions"><button class="icon-btn mobile-menu-toggle" id="mobile-menu-toggle" title="القائمة"><i data-lucide="menu"></i></button><button class="icon-btn" id="dark-mode-toggle" title="الوضع الليلي"><i data-lucide="moon"></i></button><span class="today" id="today"></span></div></header>
-    <section class="view" id="view-dashboard">
-      <div class="welcome-row"><div><div class="eyebrow">DASHBOARD</div><h2>لوحة الإحصائيات</h2><p>نظرة عامة على أداء المبيعات والتوصيل.</p></div></div>
-      <div class="stats">
-        <article class="stat-card"><div class="stat-top"><span>إجمالي الطلبات</span><span class="stat-icon blue">▤</span></div><strong id="dash-total">0</strong><small>كل الطلبات المسجلة</small></article>
-        <article class="stat-card"><div class="stat-top"><span>تم التوصيل</span><span class="stat-icon green">✓</span></div><strong id="dash-completed">0</strong><small>طلبات تم تسليمها</small></article>
-        <article class="stat-card"><div class="stat-top"><span>في الانتظار</span><span class="stat-icon orange">⏳</span></div><strong id="dash-pending">0</strong><small>طلبات قيد التوصيل</small></article>
-      </div>
-      <div class="dashboard-charts">
-        <section class="panel"><div class="section-title"><h3>توزيع حالة الطلبات</h3></div><canvas id="statusChart" style="max-height: 300px;"></canvas></section>
-      </div>
-      <section class="panel"><div class="section-title"><h3>تقارير زمنية</h3></div>
-        <div class="report-filters">
-          <select id="report-period"><option value="today">اليوم</option><option value="week">هذا الأسبوع</option><option value="month">هذا الشهر</option></select>
-          <button class="btn primary" id="generate-report">إنشاء تقرير</button>
+<body>
+  <main class="auth-page">
+    <section class="auth-hero">
+      <div class="logo-card"><img src="img/logo.png" alt="YAS Order"></div>
+      <h1>إدارة الطلبات والتوصيل في مكان واحد</h1>
+      <p>من تسجيل الطلب لحد التسليم: متابعة لحظية للمبيعات والسائقين، وتتبع مباشر للعميل.</p>
+      <ul class="feature-list">
+        <li data-icon="chart">لوحة مبيعات وإحصائيات واضحة</li>
+        <li data-icon="truck">واجهة سائق بسيطة مع إثبات التسليم</li>
+        <li data-icon="pin">تتبع الطلب للعميل برقم الطلب والهاتف</li>
+        <li data-icon="shield">حسابات بصلاحيات محددة لكل موظف</li>
+      </ul>
+    </section>
+    <section class="auth-panel">
+      <div class="auth-box">
+        <div>
+          <h2>أهلًا بيك</h2>
+          <p class="muted">اختار الخدمة اللي محتاجها</p>
         </div>
-        <div id="report-result" class="report-result hidden"></div>
-      </section>
-    </section>
-    <section class="view active" id="view-sales">
-      <div class="welcome-row"><div><h2>أهلًا بيك 👋</h2><p>تابع الطلبات وحالة التوصيل من مكان واحد.</p></div><button class="btn primary" data-go="new_order">＋ إنشاء طلب جديد</button></div>
-      <div class="filter-actions"><button class="btn secondary" id="toggle-advanced-filters"><i data-lucide="filter"></i> فلاتر متقدمة</button><button class="btn secondary" id="toggle-completed-only"><i data-lucide="check-circle"></i> المكتملة فقط</button><button class="btn secondary" id="export-json"><i data-lucide="download"></i> تصدير JSON</button><button class="btn secondary" id="import-json"><i data-lucide="upload"></i> استيراد JSON</button><button class="btn secondary" id="clear-filters"><i data-lucide="x"></i> مسح الفلاتر</button></div>
-      <input type="file" id="import-file" accept=".json" style="display:none;">
-      <div class="advanced-filters" id="advanced-filters"><h3>فلاتر متقدمة</h3><div class="field-grid"><label>من تاريخ<input type="date" id="filter-date-from"></label><label>إلى تاريخ<input type="date" id="filter-date-to"></label><label>رقم الهاتف<input type="tel" id="filter-phone" placeholder="رقم الهاتف"></label><label>الحالة المتعددة<select id="filter-multiple-status" multiple><option value="تم طلبه">تم طلبه</option><option value="تم الشحن">تم الشحن</option><option value="خرج للتوصيل">خرج للتوصيل</option><option value="تم التوصيل">تم التوصيل</option><option value="تعذر التسليم">تعذر التسليم</option></select></label></div></div>
-      <section class="panel">
-        <div class="panel-heading"><div><h3>قائمة الطلبات</h3><p>ابحث برقم الطلب أو اسم العميل أو رقم الهاتف.</p></div><div class="filters">
-          <button class="btn secondary" id="export-excel" title="تصدير إلى Excel">📊 Excel</button>
-          <button class="btn secondary" id="bulk-update" title="تحديث متعدد">🔄 تحديث حالة متعددة</button>
-          <input id="order-search" placeholder="ابحث عن طلب..." aria-label="البحث عن طلب">
-          <select id="status-filter"><option value="">كل الحالات</option><option>تم طلبه</option><option>تم الشحن</option><option>خرج للتوصيل</option><option>تم التوصيل</option><option>تعذر التسليم</option></select>
-          <select id="payment-filter"><option value="">كل طرق الدفع</option><option>كاش</option><option>عند الاستلام</option><option>تحويل بنكي</option><option>اتفاق بين السيلز والعميل</option></select>
-          <select id="driver-filter"><option value="">كل السائقين</option><option>ناصر اسلام</option><option>ابراهيم ذكري</option><option>عمرو حرحش</option><option>جمعة السيد</option></select>
-          <button class="btn secondary" id="clear-filters">مسح الفلاتر</button>
-        </div></div>
-        <div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="select-all"></th><th>رقم الطلب</th><th>العميل</th><th>الهاتف</th><th>العنوان</th><th>الجهاز</th><th>الكمية</th><th>طريقة الدفع</th><th>السائق</th><th>الحالة</th><th>التاريخ</th><th>التسليم</th><th>التقييم</th><th>ملاحظات العميل</th><th></th></tr></thead><tbody id="orders-table"></tbody></table></div>
-        <div class="empty hidden" id="orders-empty">مفيش طلبات مطابقة للبحث.</div>
-      </section>
-    </section>
-    <section class="view" id="view-edit_order">
-      <div class="form-intro"><div class="eyebrow">EDIT ORDER</div><h2>تعديل الطلب</h2><p>عدل بيانات الطلب، ثم احفظ التغييرات.</p></div>
-      <form id="edit_order_form" class="form-layout">
-        <input type="hidden" name="editOrderId" id="edit_order_id">
-        <section class="panel form-panel"><div class="section-title"><span class="step">01</span><div><h3>بيانات العميل</h3><p>بيانات التواصل والتوصيل</p></div></div>
-          <div class="field-grid">
-            <label>اسم العميل <em>*</em><input name="customer" required placeholder="الاسم بالكامل" minlength="3"></label>
-            <label>رقم الهاتف <em>*</em><input name="phone" required inputmode="tel" placeholder="01xxxxxxxxx" pattern="01[0-9]{9}" title="رقم الهاتف يجب أن يبدأ بـ 01 ويكون 11 رقم"></label>
-            <label class="full">العنوان بالتفصيل <em>*</em><textarea name="address" required rows="3" placeholder="المحافظة، المنطقة، الشارع، رقم المبنى، الدور..." minlength="10"></textarea></label>
-            <label class="full">رابط موقع العميل (Google Maps)<input name="mapLink" type="url" placeholder="https://maps.google.com/..." pattern="https?://.+" title="رابط يجب أن يبدأ بـ http:// أو https://"></label>
-          </div>
-        </section>
-        <section class="panel form-panel"><div class="section-title"><span class="step">02</span><div><h3>تفاصيل الطلب</h3><p>الجهاز والماركة والملاحظات</p></div></div>
-          <div class="field-grid">
-             <label class="full">نوع الجهاز <em>*</em></label><div class="checkbox-group"><label><input type="checkbox" name="deviceType" value="لابتوب" onchange="updateProductQuantities('edit')"> لابتوب</label><label><input type="checkbox" name="deviceType" value="كمبيوتر مكتبي" onchange="updateProductQuantities('edit')"> كمبيوتر مكتبي</label><label><input type="checkbox" name="deviceType" value="شاشة تفاعلية" onchange="updateProductQuantities('edit')"> شاشة تفاعلية</label><label><input type="checkbox" name="deviceType" value="جهاز POS / كاشير" onchange="updateProductQuantities('edit')"> جهاز POS / كاشير</label><label><input type="checkbox" name="deviceType" value="بروجكتور" onchange="updateProductQuantities('edit')"> بروجكتور</label><label><input type="checkbox" name="deviceType" value="إكسسوارات" onchange="updateProductQuantities('edit')"> إكسسوارات</label><label><input type="checkbox" name="deviceType" value="أخرى" onchange="updateProductQuantities('edit')"> أخرى</label></div><div id="productQuantitiesEdit" class="product-quantities"><label>الكمية الإجمالية <input type="number" name="quantity" min="1" max="100" value="1"></label></div>
-            <label class="full">الماركة / الموديل <em>*</em><input name="brand" required placeholder="مثال: Lenovo ThinkPad" minlength="2"></label>
-            <label class="full">تفاصيل الطلب <em>*</em><textarea name="details" required rows="3" placeholder="وصف الطلب أو المنتج المطلوب" minlength="5"></textarea></label>
-          </div>
-        </section>
-        <section class="panel form-panel"><div class="section-title"><span class="step">03</span><div><h3>الدفع والتوصيل</h3><p>تحديد طريقة الدفع والسائق المسؤول</p></div></div>
-          <div class="field-grid">
-            <label>طريقة الدفع <em>*</em><select name="paymentMethod" required><option>كاش</option><option>عند الاستلام</option><option>تحويل بنكي</option><option>اتفاق بين السيلز والعميل</option></select></label>
-            <label>حالة الدفع <em>*</em><select name="paymentStatus" required><option>غير مدفوع</option><option>مدفوع</option><option>مدفوع جزئيًا</option></select></label>
-            <label>السائق المسؤول <em>*</em><select name="driver" required><option value="">اختار السائق</option><option>ناصر اسلام</option><option>ابراهيم ذكري</option><option>عمرو حرحش</option><option>جمعة السيد</option></select></label>
-            <label>رقم هاتف السائق <input name="driverPhone" type="tel" placeholder="رقم هاتف السائق"></label>
-            <label>تاريخ استلام الطلب <input name="receivedAt" type="datetime-local" id="edit-received-at" required></label>
-            <label class="full">ملاحظات إضافية <textarea name="notes" rows="2" placeholder="ملاحظات للسيلز أو السائق"></textarea></label>
-          </div>
-        </section>
-        <section class="panel form-panel" id="delivery-proof-section" style="display:none;"><div class="section-title"><h3>دليل التسليم</h3><p>صور التسليم والتوقيع من السائق</p></div>
-          <div class="field-grid">
-            <div id="edit-delivery-photo-container"></div>
-            <div id="edit-signature-container"></div>
-          </div>
-        </section>
-        <section class="panel form-panel" id="driver-rating-section" style="display:none;"><div class="section-title"><h3>تقييم السائق</h3><p>تقييم العميل للسائق بعد التوصيل</p></div>
-          <div class="field-grid">
-            <div id="edit-driver-rating-container"></div>
-          </div>
-        </section>
-        <section class="panel form-panel" id="customer-notes-section-edit" style="display:none;"><div class="section-title"><h3>ملاحظات العميل</h3><p>ملاحظات كتبها العميل من صفحة التتبع</p></div>
-          <div class="field-grid">
-            <div id="edit-customer-notes-container"></div>
-          </div>
-        </section>
-        <div class="form-footer"><button type="button" class="btn secondary" data-go="sales">إلغاء</button><button class="btn primary" type="submit">حفظ التغييرات <span>←</span></button></div>
-      </form>
-    </section>
-    <section class="view" id="view-new_order">
-      <div class="form-intro"><div class="eyebrow">NEW ORDER</div><h2>تسجيل طلب جديد</h2><p>املأ بيانات العميل والطلب، وبعد الحفظ هيتولد رقم طلب تلقائي.</p></div>
-      <form id="order-form" class="form-layout">
-        <section class="panel form-panel"><div class="section-title"><span class="step">01</span><div><h3>بيانات العميل</h3><p>بيانات التواصل والتوصيل</p></div></div>
-          <div class="field-grid">
-            <label>اسم العميل <em>*</em><input name="customer" required placeholder="الاسم بالكامل" minlength="3"></label>
-            <label>رقم الهاتف <em>*</em><input name="phone" required inputmode="tel" placeholder="01xxxxxxxxx" pattern="01[0-9]{9}" title="رقم الهاتف يجب أن يبدأ بـ 01 ويكون 11 رقم"></label>
-            <label class="full">العنوان بالتفصيل <em>*</em><textarea name="address" required rows="3" placeholder="المحافظة، المنطقة، الشارع، رقم المبنى، الدور..." minlength="10"></textarea></label>
-            <label class="full">رابط موقع العميل (Google Maps)<input name="mapLink" type="url" placeholder="https://maps.google.com/..." pattern="https?://.+" title="رابط يجب أن يبدأ بـ http:// أو https://"></label>
-          </div>
-        </section>
-        <section class="panel form-panel"><div class="section-title"><span class="step">02</span><div><h3>تفاصيل الطلب</h3><p>الجهاز والماركة والملاحظات</p></div></div>
-          <div class="field-grid">
-             <label class="full">نوع الجهاز <em>*</em></label><div class="checkbox-group"><label><input type="checkbox" name="deviceType" value="لابتوب" onchange="updateProductQuantities('new')"> لابتوب</label><label><input type="checkbox" name="deviceType" value="كمبيوتر مكتبي" onchange="updateProductQuantities('new')"> كمبيوتر مكتبي</label><label><input type="checkbox" name="deviceType" value="شاشة تفاعلية" onchange="updateProductQuantities('new')"> شاشة تفاعلية</label><label><input type="checkbox" name="deviceType" value="جهاز POS / كاشير" onchange="updateProductQuantities('new')"> جهاز POS / كاشير</label><label><input type="checkbox" name="deviceType" value="بروجكتور" onchange="updateProductQuantities('new')"> بروجكتور</label><label><input type="checkbox" name="deviceType" value="إكسسوارات" onchange="updateProductQuantities('new')"> إكسسوارات</label><label><input type="checkbox" name="deviceType" value="أخرى" onchange="updateProductQuantities('new')"> أخرى</label></div><div id="productQuantitiesNew" class="product-quantities"><label>الكمية الإجمالية <input type="number" name="quantity" min="1" max="100" value="1"></label></div>
-            <label class="full">الماركة / الموديل <em>*</em><input name="brand" required placeholder="مثال: Lenovo ThinkPad" minlength="2"></label>
-            <label class="full">تفاصيل الطلب <em>*</em><textarea name="details" required rows="3" placeholder="وصف الطلب أو المنتج المطلوب" minlength="5"></textarea></label>
-          </div>
-        </section>
-        <section class="panel form-panel"><div class="section-title"><span class="step">03</span><div><h3>الدفع والتوصيل</h3><p>تحديد طريقة الدفع والسائق المسؤول</p></div></div>
-          <div class="field-grid">
-            <label>طريقة الدفع <em>*</em><select name="paymentMethod" required><option>كاش</option><option>عند الاستلام</option><option>تحويل بنكي</option><option>اتفاق بين السيلز والعميل</option></select></label>
-            <label>حالة الدفع <em>*</em><select name="paymentStatus" required><option>غير مدفوع</option><option>مدفوع</option><option>مدفوع جزئيًا</option></select></label>
-            <label>السائق المسؤول <em>*</em><select name="driver" required><option value="">اختار السائق</option><option>ناصر اسلام</option><option>ابراهيم ذكري</option><option>عمرو حرحش</option><option>جمعة السيد</option></select></label>
-            <label>رقم هاتف السائق <input name="driverPhone" type="tel" placeholder="رقم هاتف السائق"></label>
-            <label>تاريخ استلام الطلب <input name="receivedAt" type="datetime-local" id="received-at" required></label>
-            <label class="full">ملاحظات إضافية <textarea name="notes" rows="2" placeholder="ملاحظات للسيلز أو السائق"></textarea></label>
-          </div>
-        </section>
-        <div class="form-footer"><button type="button" class="btn secondary" data-go="sales">إلغاء</button><button class="btn primary" type="submit">حفظ الطلب <span>←</span></button></div>
-      </form>
+        <div class="landing-cards">
+          <a class="landing-card" href="login.html">
+            <span class="ico" data-icon="users"></span>
+            <span><b>دخول الموظفين</b><span>المبيعات والسائقين وإدارة النظام</span></span>
+          </a>
+          <a class="landing-card" href="track.html">
+            <span class="ico" data-icon="pin"></span>
+            <span><b>تتبع طلبك</b><span>اعرف طلبك وصل فين برقم الطلب</span></span>
+          </a>
+        </div>
+        <p class="muted small">YAS Company</p>
+      </div>
     </section>
   </main>
-
-<script>
-  function updateProductQuantities(formType) {
-    console.log('updateProductQuantities called for:', formType);
-    const checkboxes = document.querySelectorAll("input[name=\"deviceType\"]:checked");
-    const containerId = formType === 'new' ? 'productQuantitiesNew' : 'productQuantities';
-    const container = document.getElementById(containerId);
-    
-    if (!container) {
-      console.log('Container not found:', containerId);
-      return;
-    }
-    
-    const selectedValues = Array.from(checkboxes).map(cb => cb.value);
-    console.log('Selected values:', selectedValues);
-    
-    const currentValues = {};
-    container.querySelectorAll('input[type="number"][name^="quantity_"]').forEach(input => {
-      currentValues[input.name] = input.value;
-    });
-    
-    // احتفظ حقل الكمية الإجمالية
-    const totalQuantityInput = container.querySelector('input[name="quantity"]');
-    const totalQuantityValue = totalQuantityInput ? totalQuantityInput.value : 1;
-    
-    container.innerHTML = `<label>الكمية الإجمالية <input type="number" name="quantity" min="1" max="100" value="${totalQuantityValue}" id="totalQuantity_${formType}" readonly></label>`;
-    
-    if (selectedValues.length === 0) {
-      console.log('No devices selected, only showing total quantity');
-      return;
-    }
-    
-    console.log('Adding quantity fields for:', selectedValues);
-    selectedValues.forEach(value => {
-      const label = document.createElement("label");
-      const savedValue = currentValues[`quantity_${value}`] || 1;
-      label.innerHTML = `الكمية (${value}) <input type="number" name="quantity_${value}" min="1" max="100" value="${savedValue}" required onchange="calculateTotalQuantity('${formType}')" oninput="calculateTotalQuantity('${formType}')">`;
-      container.appendChild(label);
-    });
-    
-    // حساب الإجمالي الأولي
-    calculateTotalQuantity(formType);
-    console.log('Product quantities updated successfully');
-  }
-  
-  function calculateTotalQuantity(formType) {
-    const containerId = formType === 'new' ? 'productQuantitiesNew' : 'productQuantities';
-    const container = document.getElementById(containerId);
-    if (!container) return;
-    
-    const totalInput = document.getElementById(`totalQuantity_${formType}`);
-    if (!totalInput) return;
-    
-    const quantityInputs = container.querySelectorAll('input[type="number"][name^="quantity_"]');
-    let total = 0;
-    quantityInputs.forEach(input => {
-      total += parseInt(input.value) || 0;
-    });
-    
-    totalInput.value = total || 1;
-    console.log('Total quantity calculated:', total);
-  }
-</script>
-  <div class="toast" id="toast" role="status"></div>
-  <script>
-    function logout() {
-      console.log('Logout function called');
-      localStorage.removeItem('yas_auth');
-      console.log('Auth removed from localStorage');
-      console.log('Redirecting to login.html');
-      window.location.href = 'login.html';
-    }
-
-    // Dark mode toggle
-    const darkModeToggle = document.getElementById('dark-mode-toggle');
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'dark') {
-      document.body.classList.add('dark-mode');
-    }
-    darkModeToggle.addEventListener('click', () => {
-      document.body.classList.toggle('dark-mode');
-      const isDark = document.body.classList.contains('dark-mode');
-      localStorage.setItem('theme', isDark ? 'dark' : 'light');
-    });
-  </script>
-  <script src="supabase-config.js"></script>
-  <script src="app-sales.js"></script>
-</body></html> 
+  <script src="vendor/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

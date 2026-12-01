@@ -1,0 +1,117 @@
+/* Public order tracking: order number + phone, limited data only */
+(function () {
+  'use strict';
+  const Y = window.YAS;
+  const { sb, $, $$, esc, icon } = Y;
+  Y.bindThemeToggle($('#theme-btn'));
+
+  const STEPS = [['تم طلبه', 'file'], ['تم الشحن', 'box'], ['خرج للتوصيل', 'truck'], ['تم التوصيل', 'check']];
+  let query = null, timer = null, map = null, marker = null, ratings = { driver: 0, product: 0, service: 0 };
+
+  // star inputs
+  $$('.star-input').forEach((box) => {
+    const name = box.dataset.name;
+    let h = '';
+    for (let i = 5; i >= 1; i--) h += '<input type="radio" name="r-' + name + '" id="r-' + name + i + '" value="' + i + '"><label for="r-' + name + i + '" title="' + i + '">★</label>';
+    box.innerHTML = h;
+    box.addEventListener('change', (e) => { ratings[name] = parseInt(e.target.value, 10); });
+  });
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('id')) $('#t-id').value = params.get('id').toUpperCase().slice(0, 20);
+
+  $('#track-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#t-id').value.trim().toUpperCase().replace(/\s+/g, '');
+    const phone = Y.normPhone($('#t-phone').value);
+    const err = $('#t-err'); err.textContent = '';
+    if (!/^YAS-[0-9]{1,9}$/.test(id)) { err.textContent = 'رقم الطلب بالشكل ده: YAS-123'; return; }
+    if (!Y.isPhone(phone)) { err.textContent = 'اكتب رقم الهاتف المسجل (11 رقم يبدأ بـ 01)'; return; }
+    query = { id, phone };
+    const btn = $('#t-btn'); btn.disabled = true; btn.textContent = 'جاري البحث...';
+    const ok = await fetchOrder(true);
+    btn.disabled = false; btn.textContent = 'تتبع الطلب';
+    if (ok) { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) fetchOrder(false); }, 20000); }
+  });
+
+  async function fetchOrder(first) {
+    const { data, error } = await sb.rpc('track_order', { p_id: query.id, p_phone: query.phone });
+    const err = $('#t-err');
+    if (error) {
+      if (first) { $('#result').hidden = true; err.textContent = Y.errMsg(error); }
+      return false;
+    }
+    if (!data || !data.found) {
+      if (first) { $('#result').hidden = true; err.textContent = 'مفيش طلب بالبيانات دي. اتأكد من رقم الطلب ورقم الهاتف المسجل.'; }
+      return false;
+    }
+    paint(data);
+    return true;
+  }
+
+  function paint(o) {
+    $('#result').hidden = false;
+    $('#r-id').textContent = o.id;
+    $('#r-status').innerHTML = Y.statusBadge(o.status);
+    const failed = o.status === 'تعذر التسليم';
+    const idx = STEPS.findIndex((s) => s[0] === o.status);
+    const seen = (o.history || []).map((h) => STEPS.findIndex((s) => s[0] === h.status)).filter((n) => n >= 0);
+    const last = failed ? (seen.length ? Math.max.apply(null, seen) : 0) : idx;
+    $('#r-steps').innerHTML = STEPS.map((s, i) => {
+      let c = '';
+      if (failed) c = i <= last ? 'done' : (i === last + 1 ? 'fail' : '');
+      else c = i < idx ? 'done' : (i === idx ? 'done current' : '');
+      return '<div class="step ' + c + '"><div class="bubble">' + icon(c === 'fail' ? 'alert' : s[1]) + '</div>' + esc(s[0]) + '</div>';
+    }).join('');
+    const alertEl = $('#r-alert');
+    if (failed) alertEl.innerHTML = '<div class="alert bad">تعذر تسليم الطلب' + (o.failure_reason ? ': ' + esc(o.failure_reason) : '') + '. هنتواصل معاك لترتيب موعد جديد.</div>';
+    else if (o.status === 'تم التوصيل') alertEl.innerHTML = '<div class="alert ok">تم تسليم طلبك. شكرًا لاختيارك YAS!</div>';
+    else if (o.status === 'خرج للتوصيل') alertEl.innerHTML = '<div class="alert info">طلبك مع السائق في الطريق إليك.</div>';
+    else alertEl.innerHTML = '';
+
+    const kv = (k, v) => '<dt>' + k + '</dt><dd>' + v + '</dd>';
+    $('#r-info').innerHTML =
+      kv('العميل', esc(o.customer || '')) +
+      kv('الأجهزة', esc(o.devices || '') + (o.quantity ? ' <span class="muted">(الكمية ' + Y.fmtNum(o.quantity) + ')</span>' : '')) +
+      (o.amount ? kv('المبلغ', Y.fmtMoney(o.amount) + ' &nbsp; ' + Y.payBadge(o.payment_status || 'غير مدفوع')) : kv('الدفع', Y.payBadge(o.payment_status || 'غير مدفوع'))) +
+      (o.driver_name ? kv('السائق', esc(o.driver_name) + (o.driver_phone ? ' &nbsp; <a class="num" href="tel:' + esc(o.driver_phone) + '">' + esc(o.driver_phone) + '</a>' : '')) : '') +
+      kv('تاريخ الطلب', Y.fmtDateTime(o.received_at));
+
+    const hist = (o.history || []).slice().reverse();
+    $('#r-timeline').innerHTML = hist.map((h) => '<li><div>' + Y.statusBadge(h.status) + '</div><div class="when">' + Y.fmtDateTime(h.at) + '</div></li>').join('') || '<li class="muted">لا يوجد سجل بعد</li>';
+
+    paintMap(o);
+
+    const fb = $('#feedback');
+    fb.hidden = o.status !== 'تم التوصيل';
+    $('#fb-form').hidden = !!o.rated;
+    $('#fb-done').hidden = !o.rated;
+  }
+
+  function paintMap(o) {
+    const card = $('#map-card');
+    if (!o.location) { card.hidden = true; return; }
+    card.hidden = false;
+    const mins = Math.max(0, Math.round((Date.now() - new Date(o.location.at).getTime()) / 60000));
+    $('#map-sub').textContent = 'آخر تحديث للموقع ' + (mins < 1 ? 'من أقل من دقيقة' : 'من ' + Y.fmtNum(mins) + ' دقيقة');
+    const ll = [o.location.lat, o.location.lng];
+    if (!map) {
+      map = L.map('map', { zoomControl: true, attributionControl: true }).setView(ll, 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+      marker = L.marker(ll).addTo(map);
+    } else { marker.setLatLng(ll); map.setView(ll); }
+    setTimeout(() => map.invalidateSize(), 150);
+  }
+
+  $('#fb-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#fb-err'); err.textContent = '';
+    if (!ratings.driver || !ratings.product || !ratings.service) { err.textContent = 'اختار تقييم لكل بند'; return; }
+    const btn = $('#fb-btn'); btn.disabled = true;
+    const { data, error } = await sb.rpc('submit_feedback', { p_id: query.id, p_phone: query.phone, p_driver: ratings.driver, p_product: ratings.product, p_service: ratings.service, p_notes: $('#fb-notes').value });
+    btn.disabled = false;
+    if (error || !data || !data.ok) { err.textContent = data && data.error === 'already_sent' ? 'التقييم اتبعت قبل كده' : 'تعذر إرسال التقييم، حاول تاني'; return; }
+    $('#fb-form').hidden = true; $('#fb-done').hidden = false;
+    Y.toast('شكرًا على تقييمك', 'success');
+  });
+})();
