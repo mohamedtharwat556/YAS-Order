@@ -6,7 +6,8 @@
   async function check() {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { location.replace('index.html'); return; }
-    const { data: p } = await sb.from('profiles').select('full_name, role, status, active').eq('id', session.user.id).maybeSingle();
+    const { data: p, error } = await sb.from('profiles').select('full_name, role, status, active').eq('id', session.user.id).maybeSingle();
+    if (error) return;
     if (!p) { await sb.auth.signOut(); location.replace('index.html?e=inactive'); return; }
     if (p.status === 'approved' && p.active) { location.replace(ROLE_HOME[p.role]); return; }
     $('#card').hidden = false;
@@ -19,7 +20,7 @@
     } else {
       $('#ico').textContent = '⏳'; $('#ico').className = 'wait-ico';
       $('#title').textContent = 'أهلاً ' + p.full_name + '، طلبك في انتظار الموافقة';
-      $('#msg').textContent = 'سجلنا طلبك كـ' + (ROLE_LABEL[p.role] || '') + '. مدير النظام هيراجعه ويوافق عليه، وبعدها تقدر تستخدم النظام.';
+      $('#msg').textContent = 'سجلنا طلبك بصفة ' + (ROLE_LABEL[p.role] || '') + '. مدير النظام هيراجعه ويوافق عليه، وبعدها تقدر تستخدم النظام.';
     }
   }
   const timer = setInterval(check, 8000);
