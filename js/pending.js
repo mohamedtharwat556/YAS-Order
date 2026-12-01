@@ -19,7 +19,7 @@
       clearInterval(timer);
     } else {
       $('#ico').textContent = '⏳'; $('#ico').className = 'wait-ico';
-      $('#title').textContent = 'أهلاً ' + p.full_name + '، طلبك في انتظار الموافقة';
+      $('#title').textContent = 'طلب التسجيل باسم ' + p.full_name + ' قيد المراجعة';
       $('#msg').textContent = 'سجلنا طلبك بصفة ' + (ROLE_LABEL[p.role] || '') + '. مدير النظام هيراجعه ويوافق عليه، وبعدها تقدر تستخدم النظام.';
     }
   }
