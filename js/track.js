@@ -6,7 +6,7 @@
   Y.bindThemeToggle($('#theme-btn'));
 
   const STEPS = [['تم طلبه', 'file'], ['تم الشحن', 'box'], ['خرج للتوصيل', 'truck'], ['تم التوصيل', 'check']];
-  let query = null, timer = null, map = null, marker = null, ratings = { driver: 0, product: 0, service: 0 };
+  let query = null, timer = null, map = null, marker = null, destMarker = null, ratings = { driver: 0, product: 0, service: 0 };
 
   // star inputs
   $$('.star-input').forEach((box) => {
@@ -99,18 +99,35 @@
     $('#fb-done').hidden = !o.rated;
   }
 
+  function km(a, b) {
+    const R = 6371, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
   function paintMap(o) {
     const card = $('#map-card');
-    if (!o.location) { card.hidden = true; return; }
+    const out = o.status === 'خرج للتوصيل';
+    if (!out || (!o.location && !o.dest)) { card.hidden = true; return; }
     card.hidden = false;
+    const sub = $('#map-sub'), mapEl = $('#map');
+    if (!o.location) { sub.textContent = 'السائق في الطريق. مكانه على الخريطة هيظهر أول ما يفتح مشاركة الموقع.'; mapEl.hidden = true; return; }
+    mapEl.hidden = false;
     const mins = Math.max(0, Math.round((Date.now() - new Date(o.location.at).getTime()) / 60000));
-    $('#map-sub').textContent = 'آخر تحديث للموقع ' + (mins < 1 ? 'من أقل من دقيقة' : 'من ' + Y.fmtNum(mins) + ' دقيقة');
     const ll = [o.location.lat, o.location.lng];
+    let t = mins < 1 ? 'آخر تحديث للموقع من أقل من دقيقة' : 'آخر تحديث للموقع من ' + Y.fmtNum(mins) + ' دقيقة';
+    if (mins >= 5) t += '. التحديث قديم شوية، ممكن السائق مقفل الشاشة.';
+    if (o.dest) { const d = km(ll, [o.dest.lat, o.dest.lng]); t += ' · المسافة تقريبًا ' + (d < 1 ? Y.fmtNum(Math.round(d * 1000)) + ' متر' : Y.fmtNum(d.toFixed(1)) + ' كم'); }
+    sub.textContent = t;
     if (!map) {
       map = L.map('map', { zoomControl: true, attributionControl: true }).setView(ll, 15);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
-      marker = L.marker(ll).addTo(map);
-    } else { marker.setLatLng(ll); map.setView(ll); }
+      marker = L.marker(ll).addTo(map).bindTooltip('السائق');
+      if (o.dest) { destMarker = L.circleMarker([o.dest.lat, o.dest.lng], { radius: 9, color: '#b3261e', fillOpacity: .85 }).addTo(map).bindTooltip('عنوانك'); map.fitBounds([ll, [o.dest.lat, o.dest.lng]], { padding: [40, 40], maxZoom: 16 }); }
+    } else {
+      marker.setLatLng(ll);
+      if (o.dest && !destMarker) destMarker = L.circleMarker([o.dest.lat, o.dest.lng], { radius: 9, color: '#b3261e', fillOpacity: .85 }).addTo(map).bindTooltip('عنوانك');
+      if (!o.dest) map.panTo(ll);
+    }
     setTimeout(() => map.invalidateSize(), 150);
   }
 

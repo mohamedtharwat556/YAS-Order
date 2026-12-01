@@ -51,7 +51,7 @@ alter table public.orders add constraint orders_rating_chk check (
 
 create or replace function public.orders_before_write() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare r text := public.app_role(); allowed text[] := array['status','history','location','deliveryphoto','signature','failure_reason','updated_at'];
+declare r text := public.app_role(); allowed text[] := array['status','history','location','deliveryphoto','signature','failure_reason','paymentstatus','updated_at'];
 begin
   if tg_op = 'UPDATE' and auth.uid() is not null and r = 'driver' then
     if (to_jsonb(new) - allowed) <> (to_jsonb(old) - allowed) then
@@ -88,6 +88,10 @@ create policy orders_delete on public.orders for delete to authenticated
   using (public.app_role() = 'admin');
 revoke all on public.orders from anon;
 revoke all on public.profiles from anon;
+
+alter table public.orders add column if not exists dest_lat double precision, add column if not exists dest_lng double precision;
+alter table public.orders drop constraint if exists orders_dest_chk;
+alter table public.orders add constraint orders_dest_chk check ((dest_lat is null or dest_lat between -90 and 90) and (dest_lng is null or dest_lng between -180 and 180));
 
 -- 4) driver locations: one live row per driver
 drop table if exists public.driver_locations;
@@ -143,6 +147,7 @@ begin
     'received_at', o.receivedat, 'history', hist, 'driver_name', o.driver, 'driver_phone', o.driverphone,
     'failure_reason', case when o.status = 'تعذر التسليم' then o.failure_reason end,
     'rated', o.feedback_at is not null,
+    'dest', case when o.dest_lat is not null and o.status = 'خرج للتوصيل' then jsonb_build_object('lat', o.dest_lat, 'lng', o.dest_lng) end,
     'driver_rating', o.driver_rating, 'product_rating', o.product_rating, 'service_rating', o.service_rating, 'customer_notes', o.customernotes);
   if loc.driver_id is not null then
     res := res || jsonb_build_object('location', jsonb_build_object('lat', loc.lat, 'lng', loc.lng, 'at', loc.updated_at));

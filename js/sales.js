@@ -28,7 +28,7 @@
     if (c) { const d = c.closest('dialog'); if (d) d.close(); }
   });
 
-  const VIEWS = ['board', 'orders', 'dashboard', 'team'];
+  const VIEWS = ['board', 'orders', 'drivers', 'dashboard', 'team'];
   function go(view) {
     if (view === 'team' && !isAdmin) view = 'board';
     if (!VIEWS.includes(view)) view = 'board';
@@ -80,13 +80,44 @@
   }
   $('#refresh-btn').addEventListener('click', () => refresh(false));
 
+  /* ---------- drivers live map ---------- */
+  let dmap = null, dlayer = null, dtimer = null, dfit = false;
+  async function renderDrivers() {
+    clearTimeout(dtimer);
+    if (state.view !== 'drivers') return;
+    if (!dmap) {
+      dmap = L.map('drv-map').setView([31.4165, 31.8133], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(dmap);
+      dlayer = L.layerGroup().addTo(dmap);
+    }
+    setTimeout(() => dmap.invalidateSize(), 100);
+    const { data, error } = await sb.from('driver_locations').select('*');
+    if (!error) {
+      dlayer.clearLayers(); const pts = [];
+      const rows = (data || []).map((r) => ({ r, d: state.drivers.find((x) => x.id === r.driver_id), mins: Math.max(0, Math.round((Date.now() - new Date(r.updated_at).getTime()) / 60000)) }))
+        .filter((x) => x.mins <= 30);
+      rows.forEach((x) => {
+        const ll = [x.r.lat, x.r.lng]; pts.push(ll);
+        const out = state.orders.filter((o) => o.driver_id === x.r.driver_id && o.status === 'خرج للتوصيل').length;
+        L.marker(ll).addTo(dlayer).bindPopup('<b>' + esc(x.d ? x.d.full_name : 'سائق') + '</b><br>' + (x.mins < 1 ? 'تحديث من أقل من دقيقة' : 'تحديث من ' + Y.fmtNum(x.mins) + ' دقيقة') + (out ? '<br>' + Y.fmtNum(out) + ' طلب خارج للتوصيل' : ''));
+      });
+      state.orders.filter((o) => o.status === 'خرج للتوصيل' && o.dest_lat != null).forEach((o) => {
+        L.circleMarker([o.dest_lat, o.dest_lng], { radius: 7, color: '#b3261e', fillOpacity: .8 }).addTo(dlayer).bindPopup(esc(o.id) + ' · ' + esc(o.customer));
+      });
+      if (pts.length && !dfit) { dmap.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); dfit = true; }
+      $('#drv-list').innerHTML = rows.length ? rows.map((x) => '<div>' + esc(x.d ? x.d.full_name : 'سائق') + ' · ' + (x.mins < 1 ? 'دلوقتي' : 'من ' + Y.fmtNum(x.mins) + ' دقيقة') + '</div>').join('') : 'مفيش سائق بيشارك موقعه دلوقتي. الموقع بيظهر لما السائق يبدأ توصيل ويفعّل المشاركة.';
+    }
+    dtimer = setTimeout(renderDrivers, 20000);
+  }
+
   /* ---------- render router ---------- */
   const bar = (n, m) => Math.max(0, Math.min(100, m ? Math.round(n / m * 100) : 0));
+  const deliveredAt = (o) => { if (o.status !== 'تم التوصيل') return null; const h = (Array.isArray(o.history) ? o.history : []).filter((x) => x.status === 'تم التوصيل').map((x) => new Date(x.at)); return h.length ? h[h.length - 1] : new Date(o.updated_at || o.created_at); };
   function sayLine() {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0);
     const today = state.orders.filter((o) => odate(o) >= t0);
     const out = state.orders.filter((o) => o.status === 'خرج للتوصيل').length;
-    const done = today.filter((o) => o.status === 'تم التوصيل').length;
+    const done = state.orders.filter((o) => { const d = deliveredAt(o); return d && d >= t0; }).length;
     const open = state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
     $('#say').innerHTML = 'النهاردة <b>' + Y.fmtNum(today.length) + '</b> طلبات اتسجّلت، <b>' + Y.fmtNum(done) + '</b> اتسلّم، و<b>' + Y.fmtNum(out) + '</b> في الطريق. فاضل <b>' + Y.fmtNum(open) + '</b> مفتوح.';
   }
@@ -97,6 +128,7 @@
     else if (state.view === 'dashboard') renderDashboard();
     else if (state.view === 'orders') renderOrders();
     else if (state.view === 'team') loadStaff();
+    else if (state.view === 'drivers') renderDrivers();
   }
 
   /* ---------- board: one lane per driver ---------- */
@@ -106,7 +138,7 @@
   $('#show-old').addEventListener('click', () => { showOld = !showOld; $('#show-old').setAttribute('aria-pressed', showOld); $('#show-old').textContent = showOld ? 'إخفاء اللي اتسلّم' : 'إظهار اللي اتسلّم'; renderBoard(); });
   function renderBoard() {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-    const visible = state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status) || o.status === 'تعذر التسليم' || (o.status === 'تم التوصيل' && (showOld || odate(o) >= t0)));
+    const visible = state.orders.filter((o) => ACTIVE_STATUSES.includes(o.status) || o.status === 'تعذر التسليم' || (o.status === 'تم التوصيل' && (showOld || deliveredAt(o) >= t0)));
     const lanes = [{ key: '', name: 'مستني سائق', pool: true }].concat(state.drivers.filter((d) => d.active || visible.some((o) => o.driver_id === d.id)).map((d) => ({ key: d.id, name: d.full_name })));
     const slip = (o) => '<button class="slip ' + STAGE_CLS[o.status] + '" data-id="' + esc(o.id) + '"><span class="id">' + esc(o.id) + '</span><span class="cu">' + esc(o.customer) + '</span><span class="st">' + esc(o.status) + '</span></button>';
     let h = '<div class="lane-head"><div></div>' + STATUSES.map((s) => '<div><i style="background:' + STAGE_COL[s] + '"></i>' + esc(s) + '</div>').join('') + '</div>';
@@ -141,9 +173,11 @@
     const start = periodStart(state.period);
     const list = state.orders.filter((o) => !start || odate(o) >= start);
     const count = (s) => list.filter((o) => o.status === s).length;
-    const sum = list.reduce((a, o) => a + (Number(o.amount) || 0), 0);
-    const unpaid = list.filter((o) => o.paymentstatus !== 'مدفوع').length;
-    $('#lead').innerHTML = 'اتسجّل <b>' + Y.fmtNum(list.length) + '</b> طلب، اتسلّم منهم <b>' + Y.fmtNum(count('تم التوصيل')) + '</b>، وتعذّر <b>' + Y.fmtNum(count('تعذر التسليم')) + '</b>. الفلوس المسجّلة <b>' + Y.fmtMoney(sum) + '</b>، و<b>' + Y.fmtNum(unpaid) + '</b> منهم مش مدفوعين بالكامل.';
+    const live = list.filter((o) => o.status !== 'تعذر التسليم');
+    const sum = live.reduce((a, o) => a + (Number(o.amount) || 0), 0);
+    const collected = live.filter((o) => o.paymentstatus === 'مدفوع').reduce((a, o) => a + (Number(o.amount) || 0), 0);
+    const unpaid = live.filter((o) => o.paymentstatus !== 'مدفوع').length;
+    $('#lead').innerHTML = 'اتسجّل <b>' + Y.fmtNum(list.length) + '</b> طلب، اتسلّم منهم <b>' + Y.fmtNum(count('تم التوصيل')) + '</b>، وتعذّر <b>' + Y.fmtNum(count('تعذر التسليم')) + '</b>. قيمة الطلبات (من غير اللي تعذّر) <b>' + Y.fmtMoney(sum) + '</b>، اللي اتحصّل منها <b>' + Y.fmtMoney(collected) + '</b>، و<b>' + Y.fmtNum(unpaid) + '</b> منهم مش مدفوعين بالكامل.';
     $('#bars').innerHTML = STATUSES.map((s) => '<div class="b" style="--c:' + STAGE_COL[s] + '"><span>' + esc(s) + '</span><span class="t"><i style="width:' + bar(count(s), list.length) + '%"></i></span><em>' + Y.fmtNum(count(s)) + '</em></div>').join('');
     const days = [];
     for (let i = 13; i >= 0; i--) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); days.push(d); }
@@ -309,9 +343,35 @@
     if (i === 0) { if (v('customer').length < 3) return 'اكتب اسم العميل (3 حروف على الأقل)'; if (!Y.isPhone(Y.normPhone(v('phone')))) return 'رقم الهاتف لازم يبدأ بـ 01 ويكون 11 رقم'; }
     if (i === 1) { if (v('address').length < 8) return 'اكتب العنوان بالتفصيل'; if (v('maplink') && !Y.safeUrl(v('maplink'))) return 'رابط الخريطة غير صالح (لازم يبدأ بـ https://)'; }
     if (i === 2) { if (!Object.keys(qtyState).length) return 'اختار نوع جهاز واحد على الأقل'; if (v('brand').length < 2) return 'اكتب الماركة أو الموديل'; if (v('details').length < 5) return 'اكتب تفاصيل الطلب'; }
-    if (i === 3) { if (v('amount') !== '' && !(Number(v('amount')) >= 0)) return 'المبلغ غير صالح'; }
+    if (i === 3) { if (v('amount') === '') return 'اكتب المبلغ (لو مفيش مبلغ اكتب 0)'; if (!(Number(v('amount')) >= 0)) return 'المبلغ غير صالح'; if (Number(v('amount')) > 10000000) return 'المبلغ كبير جدًا، راجعه'; }
     return '';
   }
+  /* ---------- destination pin ---------- */
+  function setPin(p, how) {
+    const f = orderForm.elements;
+    f.dest_lat.value = p ? p.lat.toFixed(6) : ''; f.dest_lng.value = p ? p.lng.toFixed(6) : '';
+    $('#pin-state').textContent = p ? 'تم تثبيت الدبوس (' + how + '): ' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) : 'مفيش دبوس لسه. الدبوس بيخلي العميل يشوف المسافة والسواق يفتح الملاحة مباشرة.';
+  }
+  $('#pin-link').addEventListener('click', () => {
+    const p = Y.parseCoords(orderForm.elements.maplink.value);
+    if (p) setPin(p, 'من الرابط'); else $('#pin-state').textContent = 'الرابط ده مفيهوش إحداثيات (الروابط المختصرة مش بتشتغل). افتح الرابط في جوجل ماب وانسخ الرابط الطويل، أو استخدم "من العنوان".';
+  });
+  $('#pin-addr').addEventListener('click', async () => {
+    const a = orderForm.elements.address.value.trim(); if (a.length < 4) { $('#pin-state').textContent = 'اكتب العنوان الأول'; return; }
+    $('#pin-state').textContent = 'بدور على العنوان...';
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=eg&accept-language=ar&q=' + encodeURIComponent(a));
+      const j = await r.json();
+      if (j[0]) setPin({ lat: +j[0].lat, lng: +j[0].lon }, 'من العنوان'); else $('#pin-state').textContent = 'مالقيتش العنوان ده على الخريطة. جرّب لينك جوجل ماب أو "موقعي الحالي".';
+    } catch (x) { $('#pin-state').textContent = 'تعذر البحث دلوقتي، جرّب تاني.'; }
+  });
+  $('#pin-me').addEventListener('click', () => {
+    if (!navigator.geolocation) { $('#pin-state').textContent = 'الجهاز لا يدعم تحديد الموقع'; return; }
+    $('#pin-state').textContent = 'بحدد موقعك...';
+    navigator.geolocation.getCurrentPosition((p) => setPin({ lat: p.coords.latitude, lng: p.coords.longitude }, 'موقعك الحالي'), () => { $('#pin-state').textContent = 'تعذر تحديد موقعك، اسمح للمتصفح بالوصول للموقع.'; }, { enableHighAccuracy: true, timeout: 15000 });
+  });
+  orderForm.elements.maplink.addEventListener('change', () => { const p = Y.parseCoords(orderForm.elements.maplink.value); if (p) setPin(p, 'من الرابط'); });
+
   function showStep(i) {
     stepNo = i;
     $$('.step-q', orderForm).forEach((el) => { el.hidden = Number(el.dataset.step) !== i; });
@@ -346,7 +406,7 @@
     f.driver_id.innerHTML = '<option value="">' + (o && !o.driver_id && o.driver ? esc(o.driver) + ' (سجل قديم)' : 'بدون سائق حاليًا') + '</option>' + drv.map((d) => '<option value="' + d.id + '">' + esc(d.full_name) + (d.active ? '' : ' (متوقف)') + '</option>').join('');
     f.receivedat.value = Y.toLocalInput(o ? (o.receivedat || o.created_at) : new Date());
     if (o) {
-      f.customer.value = o.customer || ''; f.phone.value = o.phone || ''; f.address.value = o.address || ''; f.maplink.value = o.maplink || '';
+      f.customer.value = o.customer || ''; f.phone.value = o.phone || ''; f.address.value = o.address || ''; f.maplink.value = o.maplink || ''; setPin(o.dest_lat != null ? { lat: o.dest_lat, lng: o.dest_lng } : null, 'محفوظ');
       f.brand.value = o.brand || ''; f.details.value = o.details || ''; f.amount.value = o.amount ?? ''; f.notes.value = o.notes || '';
       f.driver_id.value = o.driver_id || '';
       itemsOf(o).forEach((i) => { const cb = $$('input', chipsEl).find((x) => x.value === i.type); if (cb) { cb.checked = true; qtyState[i.type] = i.qty || 1; } });
@@ -369,16 +429,20 @@
     else if (!items.length) msg = 'اختار نوع جهاز واحد على الأقل';
     else if (v('brand').length < 2) msg = 'اكتب الماركة أو الموديل';
     else if (v('details').length < 5) msg = 'اكتب تفاصيل الطلب';
-    else if (v('amount') !== '' && !(Number(v('amount')) >= 0)) msg = 'المبلغ غير صالح';
+    else if (v('amount') === '' || !(Number(v('amount')) >= 0)) msg = 'اكتب مبلغ صحيح (لو مفيش مبلغ اكتب 0)';
     err.textContent = msg;
     if (msg) { for (let k = 0; k < STEPS_N; k++) { if (stepMsg(k)) { showStep(k); err.textContent = msg; break; } } return; }
     const row = {
-      customer: v('customer'), phone, address: v('address'), maplink: v('maplink') || null,
+      customer: v('customer'), phone, address: v('address'), maplink: v('maplink') || null, dest_lat: f.dest_lat.value === '' ? null : Number(f.dest_lat.value), dest_lng: f.dest_lng.value === '' ? null : Number(f.dest_lng.value),
       devicetype: items.map((i) => i.type).join('، '), items, quantity: items.reduce((a, i) => a + i.qty, 0),
       brand: v('brand'), details: v('details'), amount: v('amount') === '' ? null : Number(v('amount')),
       paymentmethod: v('paymentmethod'), paymentstatus: v('paymentstatus'), notes: v('notes') || null,
       receivedat: f.receivedat.value ? new Date(f.receivedat.value).toISOString() : new Date().toISOString(),
     };
+    if (!editing) {
+      const dup = state.orders.find((o) => o.phone === phone && o.brand === row.brand && Date.now() - new Date(o.created_at).getTime() < 30 * 60000);
+      if (dup && !confirm('فيه طلب مشابه لنفس الرقم والجهاز اتسجّل من شوية (' + dup.id + '). تسجّل برضه؟')) return;
+    }
     const newDriver = f.driver_id.value || null;
     const btn = $('#order-save'); btn.disabled = true;
     try {

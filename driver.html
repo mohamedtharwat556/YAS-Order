@@ -17,7 +17,7 @@
       <button class="icon-btn" id="theme-btn" hidden></button>
       <button class="icon-btn" id="logout-btn" aria-label="تسجيل الخروج"></button>
     </header>
-    <div class="loc" id="loc-banner"><span class="dot" id="loc-dot"></span><div class="t"><span id="loc-title">مشاركة الموقع متوقفة</span><small id="loc-sub">فعّلها عشان العميل يشوف مكانك أثناء التوصيل</small></div><button id="loc-btn">تفعيل</button></div>
+    <div class="loc" id="loc-banner" hidden><span class="dot" id="loc-dot"></span><div class="t"><span id="loc-title">مشاركة الموقع متوقفة</span><small id="loc-sub">فعّلها عشان العميل يشوف مكانك أثناء التوصيل</small></div><button id="loc-btn">تفعيل</button></div>
     <div class="dots" id="dots"></div>
     <main class="pager" id="list"></main>
     <div class="run-empty" id="empty" hidden></div>
@@ -28,19 +28,22 @@
     <form class="dlg" id="deliver-form" novalidate>
       <div class="dlg-head"><h3 id="dv-title">تأكيد التسليم</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
       <div class="dlg-body stack">
+        <div id="pay-ask" hidden>
+          <h4 class="cap" id="pay-amt"></h4>
+          <div class="choice2"><button type="button" class="bigbtn ok" data-pay="yes">قبضت الفلوس</button><button type="button" class="bigbtn gray" data-pay="no">لسه ما قبضتش</button></div>
+        </div>
         <div>
-          <h4 class="cap">صورة التسليم</h4>
+          <h4 class="cap">صورة التسليم (لو تحب)</h4>
           <label class="btn secondary block" id="photo-btn"><span id="photo-icon" style="display:inline-grid;width:18px"></span> التقاط أو اختيار صورة<input type="file" accept="image/*" capture="environment" id="photo-input" hidden></label>
           <img class="photo-preview" id="photo-preview" alt="" hidden>
         </div>
-        <div>
-          <div class="row" style="justify-content:space-between"><h4 class="cap" style="flex:1">توقيع العميل</h4><button type="button" class="link" id="sig-clear">مسح</button></div>
+        <div hidden>
+          <button type="button" class="link" id="sig-clear">مسح</button>
           <canvas class="sig-pad" id="sig-pad" aria-label="مساحة التوقيع"></canvas>
         </div>
-        <p class="hint">لازم صورة أو توقيع على الأقل.</p>
         <div class="err-text" id="dv-err"></div>
       </div>
-      <div class="dlg-foot"><button type="button" class="btn secondary" data-close>إلغاء</button><button class="btn ok" type="submit" id="dv-save">تأكيد التسليم</button></div>
+      <div class="dlg-foot"><button type="button" class="btn secondary" data-close>إلغاء</button><button class="btn ok" type="submit" id="dv-save">تم التسليم ✓</button></div>
     </form>
   </dialog>
 
@@ -48,13 +51,11 @@
     <form class="dlg" id="fail-form" novalidate>
       <div class="dlg-head"><h3>تعذر التسليم</h3><button type="button" class="icon-btn" data-close data-icon="close" aria-label="إغلاق"></button></div>
       <div class="dlg-body stack">
-        <label class="field"><span>السبب <em>*</em></span>
-          <select id="fail-reason"><option value="">اختار السبب</option><option>العميل لا يرد</option><option>العميل رفض الاستلام</option><option>العنوان غير صحيح</option><option>العميل طلب التأجيل</option><option>مشكلة في الدفع</option><option>سبب آخر</option></select>
-        </label>
-        <label class="field"><span>تفاصيل إضافية</span><textarea id="fail-note" maxlength="250" rows="2"></textarea></label>
+        <h4 class="cap">إيه اللي حصل؟ دوس على السبب</h4><div class="reasons" id="fail-reasons"></div><input type="hidden" id="fail-reason">
+        <label class="field"><span>تفاصيل إضافية (لو عايز)</span><textarea id="fail-note" maxlength="250" rows="2"></textarea></label>
         <div class="err-text" id="fail-err"></div>
       </div>
-      <div class="dlg-foot"><button type="button" class="btn secondary" data-close>إلغاء</button><button class="btn danger" type="submit" id="fail-save">تسجيل التعذر</button></div>
+      <div class="dlg-foot"><button type="button" class="btn secondary" data-close>إلغاء</button><button class="btn danger" type="submit" id="fail-save">تسجيل</button></div>
     </form>
   </dialog>
 

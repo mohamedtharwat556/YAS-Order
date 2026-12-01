@@ -63,15 +63,16 @@
     const out = o.status === 'خرج للتوصيل';
     const canStart = o.status === 'تم طلبه' || o.status === 'تم الشحن';
     let act = '';
-    if (canStart) act = '<div class="slide" data-a="start" data-id="' + esc(o.id) + '"><span class="lb">اسحب لبدء التوصيل</span><button type="button" class="hd" aria-label="بدء التوصيل">' + icon('truck') + '</button></div>';
-    if (out) act = '<div class="slide ok" data-a="deliver" data-id="' + esc(o.id) + '"><span class="lb">اسحب لتأكيد التسليم</span><button type="button" class="hd" aria-label="تأكيد التسليم">' + icon('check') + '</button></div><button class="fail-link" data-a="fail" data-id="' + esc(o.id) + '">تعذر التسليم</button>';
+    if (canStart) act = '<button type="button" class="bigbtn go" data-a="start" data-id="' + esc(o.id) + '">ابدأ التوصيل</button>';
+    if (out) act = '<button type="button" class="bigbtn ok" data-a="deliver" data-id="' + esc(o.id) + '">وصلت وسلّمت ✓</button><button type="button" class="bigbtn gray fail-link" data-id="' + esc(o.id) + '">ما قدرتش أسلّم</button>';
     return '<section class="pg" data-id="' + esc(o.id) + '">' +
       '<div class="no"><span>محطة ' + Y.fmtNum(i + 1) + ' من ' + Y.fmtNum(n) + '</span>' + Y.statusBadge(o.status) + '</div>' +
+      '<div class="step-say">' + (canStart ? 'الطلب جاهز. دوس ابدأ لما تتحرك.' : out ? 'إنت في الطريق للعميل. لما تسلّم دوس على الزرار الأخضر.' : o.status === 'تم التوصيل' ? 'تم التسليم' : 'ما اتسلمش') + '</div>' +
       '<div class="big-id">' + esc(o.id) + '</div>' +
       '<h2>' + esc(o.customer) + '</h2>' +
       '<div class="addr">' + esc(o.address) + '</div>' +
       '<div class="what">' + esc(itemsText(o)) + (o.brand ? ' · ' + esc(o.brand) : '') + '</div>' +
-      (o.paymentstatus !== 'مدفوع' ? '<div class="pay">' + esc(o.paymentmethod || '') + ' · ' + esc(o.paymentstatus || 'غير مدفوع') + (o.amount ? ' · ' + Y.fmtMoney(o.amount) : '') + '</div>' : '') +
+      (o.paymentstatus !== 'مدفوع' && !['تم التوصيل', 'تعذر التسليم'].includes(o.status) ? '<div class="pay">' + (o.amount ? 'اقبض من العميل ' + Y.fmtMoney(o.amount) : 'ادفع / ' + esc(o.paymentmethod || '')) + '</div>' : (o.paymentstatus === 'مدفوع' && !['تم التوصيل', 'تعذر التسليم'].includes(o.status) ? '<div class="pay paid">مدفوع، ما تقبضش حاجة</div>' : '')) +
       (o.notes ? '<div class="note">' + esc(o.notes) + '</div>' : '') +
       (o.status === 'تعذر التسليم' && o.failure_reason ? '<div class="note">' + esc(o.failure_reason) + '</div>' : '') +
       '<div class="acts"><a href="tel:' + esc(o.phone) + '">' + icon('phone') + 'اتصال</a><a href="' + esc(Y.mapsHref(o)) + '" target="_blank" rel="noopener">' + icon('nav') + 'الخريطة</a></div>' +
@@ -90,41 +91,25 @@
   }
 
   async function act(kind, id, el) {
+    if (kind === 'start') { /* fallthrough */ }
     const o = orders.find((x) => x.id === id); if (!o) return;
     if (kind === 'start') {
       try { await update(o, null, 'خرج للتوصيل'); Y.toast('تم بدء التوصيل', 'success'); render(); if (!watchId) startSharing(true); } catch (x) { Y.toast(Y.errMsg(x), 'error'); render(); }
     } else if (kind === 'deliver') { openDeliver(o); render();
     } else if (kind === 'fail') { current = o; $('#fail-reason').value = ''; $('#fail-note').value = ''; $('#fail-err').textContent = ''; $('#fail-dlg').showModal(); }
   }
-  $('#list').addEventListener('click', (e) => { const b = e.target.closest('.fail-link'); if (b) act('fail', b.dataset.id); });
-  /* slide to confirm */
-  (function () {
-    let drag = null;
-    const list = $('#list');
-    list.addEventListener('pointerdown', (e) => {
-      const hd = e.target.closest('.hd'); if (!hd) return;
-      const box = hd.parentElement; hd.setPointerCapture(e.pointerId);
-      drag = { hd, box, x0: e.clientX, max: box.clientWidth - 66, dx: 0 };
-    });
-    list.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      drag.dx = Math.max(0, Math.min(drag.max, drag.x0 - e.clientX));
-      drag.hd.style.transform = 'translateX(' + (-drag.dx) + 'px)';
-    });
-    const end = () => {
-      if (!drag) return;
-      const d = drag; drag = null;
-      if (d.dx >= d.max * 0.82) { d.hd.style.transform = 'translateX(' + (-d.max) + 'px)'; act(d.box.dataset.a, d.box.dataset.id); }
-      else { d.hd.style.transition = 'transform .2s'; d.hd.style.transform = ''; setTimeout(() => { d.hd.style.transition = ''; }, 250); }
-    };
-    list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
-    list.addEventListener('keydown', (e) => { const hd = e.target.closest('.hd'); if (hd && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(hd.parentElement.dataset.a, hd.parentElement.dataset.id); } });
-  })();
+  $('#list').addEventListener('click', (e) => {
+    const f = e.target.closest('.fail-link'); if (f) { act('fail', f.dataset.id); return; }
+    const b = e.target.closest('.bigbtn[data-a]'); if (b && !b.disabled) { b.disabled = true; act(b.dataset.a, b.dataset.id).finally(() => { b.disabled = false; }); }
+  });
+  const REASONS = ['العميل مش بيرد', 'العميل مش موجود', 'العميل رفض الاستلام', 'العنوان غلط', 'العميل عايز يأجّل', 'مشكلة في الدفع', 'سبب تاني'];
+  $('#fail-reasons').innerHTML = REASONS.map((r) => '<button type="button" class="bigbtn gray" data-r="' + r + '">' + r + '</button>').join('');
+  $('#fail-reasons').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b) return; $('#fail-reason').value = b.dataset.r; $('#fail-form').requestSubmit(); });
 
   /* ---------- failure ---------- */
   $('#fail-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const r = $('#fail-reason').value, n = $('#fail-note').value.trim();
+    const r = $('#fail-reason').value, n = $('#fail-note').value.trim(); $('#fail-reason').value = '';
     if (!r) { $('#fail-err').textContent = 'اختار السبب'; return; }
     const reason = r + (n ? ' - ' + n : '');
     const btn = $('#fail-save'); btn.disabled = true;
@@ -167,15 +152,21 @@
       const pv = $('#photo-preview'); pv.src = URL.createObjectURL(photoBlob); pv.hidden = false;
     } catch (x) { Y.toast('تعذر قراءة الصورة', 'error'); photoBlob = null; }
   });
+  let payChoice = null;
+  $('#pay-ask').addEventListener('click', (e) => { const b = e.target.closest('[data-pay]'); if (!b) return; payChoice = b.dataset.pay; $$('#pay-ask [data-pay]').forEach((x) => x.classList.toggle('sel', x === b)); });
   function openDeliver(o) {
-    current = o; photoBlob = null; $('#photo-input').value = ''; $('#photo-preview').hidden = true; $('#dv-err').textContent = '';
+    current = o; photoBlob = null; payChoice = null; $('#photo-input').value = '';
+    const unpaid = o.paymentstatus !== 'مدفوع';
+    $('#pay-ask').hidden = !unpaid;
+    $('#pay-amt').textContent = o.amount ? 'العميل عليه ' + Y.fmtMoney(o.amount) + '، قبضتهم؟' : 'قبضت الفلوس من العميل؟';
+    $$('#pay-ask [data-pay]').forEach((b) => b.classList.remove('sel')); $('#photo-preview').hidden = true; $('#dv-err').textContent = '';
     $('#dv-title').textContent = 'تأكيد تسليم ' + o.id;
     $('#deliver-dlg').showModal(); sizePad();
   }
   $('#deliver-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = $('#dv-err');
-    if (!photoBlob && !signed) { err.textContent = 'ضيف صورة التسليم أو توقيع العميل'; return; }
+    if (current.paymentstatus !== 'مدفوع' && !payChoice) { err.textContent = 'اختار: قبضت الفلوس ولا لسه؟'; return; }
     const btn = $('#dv-save'); btn.disabled = true; btn.textContent = 'جاري الحفظ...';
     try {
       const patch = {}; const stamp = Date.now();
@@ -190,9 +181,11 @@
         const { error } = await sb.storage.from('proofs').upload(path, blob, { contentType: 'image/png', upsert: false });
         if (error) throw error; patch.signature = path;
       }
-      await update(current, patch, 'تم التوصيل');
+      let note = null;
+      if (current.paymentstatus !== 'مدفوع') { if (payChoice === 'yes') { patch.paymentstatus = 'مدفوع'; note = 'السائق قبض المبلغ'; } else note = 'السائق لم يقبض المبلغ'; }
+      await update(current, patch, 'تم التوصيل', note);
       $('#deliver-dlg').close(); Y.toast('تم تأكيد التسليم', 'success'); render(); syncSharing();
-    } catch (x) { err.textContent = Y.errMsg(x); } finally { btn.disabled = false; btn.textContent = 'تأكيد التسليم'; }
+    } catch (x) { err.textContent = Y.errMsg(x); } finally { btn.disabled = false; btn.textContent = 'تم التسليم ✓'; }
   });
 
   /* ---------- location sharing ---------- */
@@ -201,15 +194,24 @@
   function paintLoc(state, sub) {
     dot.classList.toggle('live', state === 'live');
     $('#loc-title').textContent = state === 'live' ? 'مشاركة الموقع شغالة' : 'مشاركة الموقع متوقفة';
-    $('#loc-sub').textContent = sub || (state === 'live' ? 'العميل بيشوف مكانك أثناء التوصيل' : 'فعّلها عشان العميل يشوف مكانك أثناء التوصيل');
+    $('#loc-sub').textContent = sub || (state === 'live' ? 'العميل بيشوف مكانك. سيب الشاشة مفتوحة.' : 'فعّلها عشان العميل يشوف مكانك أثناء التوصيل');
     locBtn.textContent = state === 'live' ? 'إيقاف' : 'تفعيل';
   }
   async function sendPos(pos) {
-    const now = Date.now(); if (now - lastSent < 15000) return; lastSent = now;
+    const now = Date.now(); if (now - lastSent < 12000) return; lastSent = now;
     const c = pos.coords;
     const { error } = await sb.from('driver_locations').upsert({ driver_id: me.id, lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, heading: c.heading, speed: c.speed, updated_at: new Date().toISOString() }, { onConflict: 'driver_id' });
-    if (error) paintLoc('live', 'تعذر إرسال الموقع، هنحاول تاني');
+    if (error) paintLoc('live', 'تعذر إرسال الموقع، هنحاول تاني'); else paintLoc('live');
   }
+  let wl = null;
+  async function lockScreen() { try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (x) { wl = null; } }
+  function unlockScreen() { if (wl) { wl.release().catch(() => {}); wl = null; } }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    const anyOut = orders.some((o) => o.status === 'خرج للتوصيل');
+    if (anyOut && watchId === null && wantShare) startSharing(true);
+    if (watchId !== null) lockScreen();
+  });
   function startSharing(auto) {
     if (!navigator.geolocation) { paintLoc('off', 'الجهاز لا يدعم تحديد الموقع'); return; }
     wantShare = true;
@@ -219,19 +221,25 @@
       paintLoc('off', err.code === 1 ? 'لازم تسمح للمتصفح بالوصول للموقع من الإعدادات' : 'تعذر تحديد الموقع، تأكد من تشغيل الـ GPS');
       if (!auto) Y.toast('تعذر تفعيل الموقع', 'error');
     }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
-    paintLoc('live');
+    paintLoc('live'); lockScreen(); $('#loc-banner').hidden = false;
   }
   function stopSharing(keepText) {
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    unlockScreen();
     if (!keepText) paintLoc('off');
   }
   function syncSharing() {
     const anyOut = orders.some((o) => o.status === 'خرج للتوصيل');
-    if (!anyOut && watchId !== null) { stopSharing(); wantShare = false; paintLoc('off', 'هتتفعل تلقائيًا لما تبدأ توصيل طلب'); }
+    $('#loc-banner').hidden = !anyOut;
+    if (!anyOut && watchId !== null) { stopSharing(); wantShare = false; }
+    if (anyOut && watchId === null && !wantShare && navigator.permissions) {
+      navigator.permissions.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted' && watchId === null) startSharing(true); }).catch(() => {});
+    }
   }
   locBtn.addEventListener('click', () => { if (watchId !== null) { stopSharing(); wantShare = false; } else startSharing(false); });
   window.addEventListener('pagehide', () => stopSharing(true));
+  window.addEventListener('pageshow', () => { if (orders.some((o) => o.status === 'خرج للتوصيل') && wantShare && watchId === null) startSharing(true); });
 
   await load(true);
-  if (orders.some((o) => o.status === 'خرج للتوصيل')) paintLoc('off', 'اضغط تفعيل لمشاركة موقعك مع العميل');
+  if (orders.some((o) => o.status === 'خرج للتوصيل') && watchId === null) paintLoc('off', 'دوس تفعيل عشان العميل يشوف مكانك');
 })();

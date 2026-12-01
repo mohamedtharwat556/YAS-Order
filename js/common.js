@@ -79,7 +79,7 @@
   }
   const isPhone = (v) => /^01[0-9]{9}$/.test(v);
   function normPhone(v) {
-    let d = String(v || '').replace(/[^0-9]/g, '');
+    let d = String(v || '').replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 1776)).replace(/[^0-9]/g, '');
     if (d.startsWith('20') && d.length === 12) d = '0' + d.slice(2);
     else if (d.length === 10 && d.startsWith('1')) d = '0' + d;
     return d;
@@ -89,7 +89,14 @@
     return 'https://wa.me/' + (p.startsWith('0') ? '2' + p : p) + (text ? '?text=' + encodeURIComponent(text) : '');
   }
   const safeUrl = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'http:') ? x.href : ''; } catch (e) { return ''; } };
+  function parseCoords(t) {
+    t = decodeURIComponent(String(t || '')).trim(); if (!t) return null;
+    const pats = [/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,،\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/, /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/, /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/, /[?&](?:q|ll|query|destination|center)=(-?\d+(?:\.\d+)?)(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/];
+    for (const p of pats) { const m = t.match(p); if (m) { const la = +m[1], ln = +m[2]; if (Math.abs(la) <= 90 && Math.abs(ln) <= 180) return { lat: la, lng: ln }; } }
+    return null;
+  }
   function mapsHref(o) {
+    if (o.dest_lat != null && o.dest_lng != null) return 'https://www.google.com/maps/dir/?api=1&destination=' + o.dest_lat + ',' + o.dest_lng;
     return safeUrl(o.maplink) || ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.address || ''));
   }
   function stars(n) {
@@ -196,7 +203,7 @@
 
   window.YAS = {
     sb, STATUSES, ACTIVE_STATUSES, STATUS_CLASS, DEVICE_TYPES, PAY_METHODS, PAY_STATUSES, ROLE_LABEL, ROLE_HOME,
-    icon, hydrateIcons, esc, $, $$, fmtDate, fmtDateTime, fmtMoney, fmtNum, toLocalInput, isPhone, normPhone, waLink, safeUrl, mapsHref,
+    icon, hydrateIcons, esc, $, $$, fmtDate, fmtDateTime, fmtMoney, fmtNum, toLocalInput, isPhone, normPhone, waLink, safeUrl, mapsHref, parseCoords,
     stars, statusBadge, payBadge, toast, confirmBox, bindThemeToggle, requireRole, logout, loginEmail, displayLogin, randomPassword, download, errMsg,
   };
 })();

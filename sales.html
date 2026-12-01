@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#2d6a78">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="img/icon.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -65,6 +66,13 @@
         <div class="perf" id="drivers-body"></div></div>
     </section>
 
+    <!-- Drivers now -->
+    <section class="view" id="view-drivers" hidden>
+      <div class="view-title"><h1>السواقين الآن</h1><span class="sub" id="drv-sub">مكان كل سائق بيشارك موقعه</span></div>
+      <div id="drv-map" class="map" style="height:380px"></div>
+      <div id="drv-list" class="lane-note" style="margin-top:10px"></div>
+    </section>
+
     <!-- Crew -->
     <section class="view crew" id="view-team" hidden>
       <div class="view-title"><h1>الفريق</h1><span class="sub">حسابات المبيعات والسائقين</span><div class="tools"><button class="btn" id="add-staff" data-icon="plus">إضافة موظف</button></div></div>
@@ -75,6 +83,7 @@
       <div class="stops">
         <button class="stop" data-view="board"><i></i>اللوحة</button>
         <button class="stop" data-view="orders"><i></i>السجل<span class="cnt" id="nav-count">0</span></button>
+        <button class="stop" data-view="drivers"><i></i>السواقين</button>
         <button class="stop" data-view="dashboard"><i></i>الأرقام</button>
         <button class="stop" data-view="team" id="nav-team" hidden><i></i>الفريق</button>
       </div>
@@ -93,7 +102,10 @@
           <label class="field"><span>رقم الهاتف <em>*</em></span><input name="phone" type="tel" inputmode="tel" class="ltr" placeholder="01xxxxxxxxx" maxlength="11" required></label></div>
         <div class="step-q" data-step="1" hidden><span class="qno">02</span><h2>هيتسلّم فين؟</h2>
           <label class="field"><span>العنوان بالتفصيل <em>*</em></span><textarea name="address" rows="2" maxlength="500" required placeholder="المحافظة، المنطقة، الشارع، رقم المبنى، الدور"></textarea></label>
-          <label class="field"><span>رابط الموقع على الخرائط (اختياري)</span><input name="maplink" type="url" class="ltr" placeholder="https://maps.google.com/..."></label></div>
+          <label class="field"><span>رابط الموقع على الخرائط (اختياري)</span><input name="maplink" type="url" class="ltr" placeholder="https://maps.google.com/..."></label>
+          <div class="pin-row"><button type="button" class="btn secondary" id="pin-link">من الرابط</button><button type="button" class="btn secondary" id="pin-addr">من العنوان</button><button type="button" class="btn secondary" id="pin-me">موقعي الحالي</button></div>
+          <input type="hidden" name="dest_lat"><input type="hidden" name="dest_lng">
+          <div class="muted small" id="pin-state">مفيش دبوس لسه. الدبوس بيخلي العميل يشوف المسافة والسواق يفتح الملاحة مباشرة.</div></div>
         <div class="step-q" data-step="2" hidden><span class="qno">03</span><h2>إيه اللي هيتسلّم؟</h2>
           <div><div class="chips" id="device-chips"></div><div class="qty-list" id="qty-list"></div></div>
           <label class="field"><span>الماركة / الموديل <em>*</em></span><input name="brand" type="text" maxlength="120" required placeholder="مثال: Lenovo ThinkPad"></label>
@@ -147,6 +159,7 @@
 
   <div class="print-area" id="print-area"></div>
 
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/supabase.js"></script>
   <script src="js/common.js"></script>
   <script src="js/sales.js"></script>
