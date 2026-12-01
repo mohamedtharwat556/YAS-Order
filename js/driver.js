@@ -166,6 +166,7 @@
   $('#deliver-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = $('#dv-err');
+    if (!photoBlob) { err.textContent = 'لازم تصوّر التسليم الأول. دوس على زرار الكاميرا.'; return; }
     if (current.paymentstatus !== 'مدفوع' && !payChoice) { err.textContent = 'اختار: قبضت الفلوس ولا لسه؟'; return; }
     const btn = $('#dv-save'); btn.disabled = true; btn.textContent = 'جاري الحفظ...';
     try {
