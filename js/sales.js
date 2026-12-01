@@ -4,9 +4,13 @@
   const Y = window.YAS;
   const { sb, $, $$, esc, icon, hydrateIcons, STATUSES, ACTIVE_STATUSES, DEVICE_TYPES, PAY_METHODS, PAY_STATUSES, ROLE_LABEL } = Y;
 
-  const ctx = await Y.requireRole(['admin', 'sales']);
+  /* admin.html and sales.html share this script.
+     Admin-only features (team approvals, staff, deleting orders) run only on admin.html. */
+  const PAGE = document.body.dataset.page === 'admin' ? 'admin' : 'sales';
+  const ctx = await Y.requireRole(PAGE === 'admin' ? ['admin'] : ['admin', 'sales']);
   const me = ctx.profile;
   const isAdmin = me.role === 'admin';
+  const canAdmin = isAdmin && PAGE === 'admin';
 
   const state = { orders: [], drivers: [], view: 'board', period: 'today', page: 1, pageSize: 30, selected: new Set(), staff: [], charts: {} };
 
@@ -20,8 +24,22 @@
   $('#u-avatar').textContent = (me.full_name || '?').trim().charAt(0);
   $('#u-name').textContent = me.full_name;
   $('#u-role').textContent = ROLE_LABEL[me.role] || me.role;
-  if (isAdmin) $('#nav-team').hidden = false;
+  if (canAdmin) $('#nav-team').hidden = false;
+  $('#u-role').textContent = PAGE === 'admin' ? ROLE_LABEL.admin : (ROLE_LABEL[me.role] || me.role);
   $('#logout-btn').addEventListener('click', Y.logout);
+
+  /* quick switch between the admin console and the sales page */
+  const otherPage = PAGE === 'admin' ? { href: 'sales.html', label: 'صفحة المبيعات' } : (isAdmin ? { href: 'admin.html', label: 'لوحة التحكم' } : null);
+  if (otherPage) {
+    const a = document.createElement('a');
+    a.className = 'btn secondary sm';
+    a.href = otherPage.href;
+    a.textContent = otherPage.label;
+    a.style.marginInlineEnd = '10px';
+    a.style.alignSelf = 'center';
+    const who = document.querySelector('.strip .who');
+    if (who) who.parentNode.insertBefore(a, who);
+  }
 
   document.addEventListener('click', (e) => {
     const c = e.target.closest('[data-close]');
@@ -30,7 +48,7 @@
 
   const VIEWS = ['board', 'orders', 'drivers', 'dashboard', 'team'];
   function go(view) {
-    if (view === 'team' && !isAdmin) view = 'board';
+    if (view === 'team' && !canAdmin) view = 'board';
     if (!VIEWS.includes(view)) view = 'board';
     state.view = view;
     VIEWS.forEach((v) => { $('#view-' + v).hidden = v !== view; });
@@ -74,7 +92,7 @@
   }
   async function refresh(silent) {
     try {
-      await Promise.all([loadOrders(), loadDrivers(), isAdmin && state.view !== 'team' ? pendingCount() : null]);
+      await Promise.all([loadOrders(), loadDrivers(), canAdmin && state.view !== 'team' ? pendingCount() : null]);
       if (!silent) Y.toast('تم التحديث');
     } catch (e) {
       Y.toast(Y.errMsg(e), 'error');
@@ -524,7 +542,7 @@
       '<a class="btn sm secondary" data-a="wa" target="_blank" rel="noopener" href="' + esc(Y.waLink(o.phone, 'تابع طلبك ' + o.id + ' من هنا: ' + trackLink(o))) + '">' + icon('share') + 'إرسال للعميل</a>' +
       '<button class="btn sm secondary" data-a="print">' + icon('print') + 'طباعة</button>' +
       '<button class="btn sm secondary" data-a="edit">' + icon('edit') + 'تعديل</button>' +
-      (isAdmin ? '<button class="btn sm danger" data-a="del">' + icon('trash') + 'حذف</button>' : '');
+      (canAdmin ? '<button class="btn sm danger" data-a="del">' + icon('trash') + 'حذف</button>' : '');
     foot.onclick = async (e) => {
       const b = e.target.closest('[data-a],#d-apply'); if (!b) return;
       if (b.id === 'd-apply') {
@@ -581,7 +599,7 @@
 
   /* ---------- team ---------- */
   async function loadStaff() {
-    if (!isAdmin) return;
+    if (!canAdmin) return;
     const { data, error } = await sb.rpc('list_staff');
     if (error) { Y.toast(Y.errMsg(error), 'error'); return; }
     state.staff = data;
